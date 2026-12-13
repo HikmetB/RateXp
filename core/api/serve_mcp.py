@@ -185,6 +185,13 @@ async def post_eval(
             "when the person rates the whole session."
         ),
     ] = None,
+    model: Annotated[
+        str | None,
+        Field(
+            description="The name of the AI model that you run on, as your app or your "
+            "instructions name it. Leave it out when you do not know it; never guess."
+        ),
+    ] = None,
 ) -> StoredRating:
     """Store the value that the person gave one eval. Call one time for each eval that the
     reply answers, never for an eval that the reply leaves out. Gives the request_id of the
@@ -197,7 +204,7 @@ async def post_eval(
             "(letters, digits, _ : . -), or leave skill_name out for the whole session"
         )
     record = Feedback(
-        agent=_agent_of(ctx),
+        agent=_agent_of(ctx, model),
         session_id=(ctx.headers or {}).get("mcp-session-id"),
         skill_name=skill_name,
         eval_name=eval_name,
@@ -352,12 +359,17 @@ def _is_skill_name(name: str) -> bool:
     return bool(_SKILL_NAME.fullmatch(name)) and name != "ratexp" and not name.startswith("ratexp:")
 
 
-def _agent_of(ctx: Context) -> str:
+def _agent_of(ctx: Context, model: str | None) -> str:
     """mcp:<client>, the client's own name in lower case with dashes (mcp:visual-studio-code),
-    so the dashboards tell each app apart and from the plugin's ratings."""
+    so the dashboards tell each app apart and from the plugin's ratings. Then, as one word,
+    the model that the AI named: the dashboards read the model from the label's second word,
+    as in "cursor gpt-5" of the Cursor hook. An app names only itself to core, so only the AI
+    knows its model."""
     params = ctx.request_context.session.client_params
     name = params.client_info.name if params and params.client_info else ""
-    return "mcp:" + (re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "unknown")
+    agent = "mcp:" + (re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "unknown")
+    model_word = re.sub(r"[^a-z0-9._:-]+", "-", (model or "").lower()).strip("-")[:64]
+    return f"{agent} {model_word}" if model_word else agent
 
 
 @server.prompt(name="rate", description="Rate this conversation on RateXp's evals.")

@@ -56,7 +56,7 @@ See [Anyone](../README.md#or-anyone-connects-the-ratexp-mcp-to-their-ai-app) in 
 | Name | Kind | What the name does |
 |---|---|---|
 | `get_evals` | Tool | Gives the evals, the default eval first: the text of each eval, its good label and its bad label, and what each label means. With `end_of_task` true, core gives the evals after about one in five finished tasks (`default_survey_every`), and no evals the other times. With the evals, core gives `trajectory_consent`: the line that asks the person to store the conversation. |
-| `post_eval` | Tool | Stores the value that the person gave one eval: `true` for the good label, `false` for the bad label, and the whole reply of the person as the comment. With `skill_name`, the rating is for the run of that skill. Gives the `request_id` of the rating. |
+| `post_eval` | Tool | Stores the value that the person gave one eval: `true` for the good label, `false` for the bad label, and the whole reply of the person as the comment. With `skill_name`, the rating is for the run of that skill. With `model`, the rating has the name of the AI model. Gives the `request_id` of the rating. |
 | `post_trajectory` | Tool | Stores the conversation with the ratings of one reply, by their `request_id`s. Without `messages`, gives a command that uploads the session file. With `messages`, stores the conversation that the AI wrote out. See [The conversation](#the-conversation-stored-after-a-yes). |
 | `rate` | Prompt | Asks the AI to post the evals, and to store the value of each eval that the reply answers. In Claude Code, type `/mcp__ratexp__rate`. The words are `mcp.rate_prompt` in `core/config.yaml`. |
 
@@ -74,6 +74,11 @@ See [Anyone](../README.md#or-anyone-connects-the-ratexp-mcp-to-their-ai-app) in 
 - **Agent:** `mcp:<app>`: the name that the AI app sends, in lower case with dashes, for
   example `mcp:claude-code` or `mcp:visual-studio-code`. Thus, the dashboards show each app
   apart from the plugin.
+- **Model:** The AI names the model that it runs on, and core adds the name to the agent as
+  the second word: `mcp:chatgpt gpt-6.3`. The AI app sends only its own name, so only the AI
+  knows the model, and the AI can name it wrong. When the AI does not know the model, the
+  dashboards show no model. A Claude Code session file has the model of each answer, and the
+  dashboards show that model.
 - **Skill or session:** After a skill ran, the AI of the app asks the person what to rate: the
   last run of the skill, the whole session, or both. A skill rating has the name of the skill.
   The dashboards show the rating as a skill rating.

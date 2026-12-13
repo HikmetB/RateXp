@@ -93,6 +93,7 @@ def test_an_ai_app_sees_ratexp_its_instructions_three_tools_and_the_rate_prompt(
         "value",
         "comment",
         "skill_name",
+        "model",
     }
     assert set(tools["post_trajectory"]["inputSchema"]["properties"]) == {
         "request_ids",
@@ -168,6 +169,26 @@ def test_two_posts_are_two_ratings(http, captured_writes):
     mcp.call("post_eval", eval_name="human-task-success", value=False)
     assert [r.agent for r in captured_writes] == ["mcp:claude-ai", "mcp:claude-ai"]
     assert len({r.request_id for r in captured_writes}) == 2
+
+
+@pytest.mark.parametrize(
+    "model, agent",
+    [
+        ({"model": "GPT-6.3 Astra Light"}, "mcp:chatgpt gpt-6.3-astra-light"),
+        ({"model": "claude-opus-5-5"}, "mcp:chatgpt claude-opus-5-5"),
+        ({"model": " "}, "mcp:chatgpt"),
+        ({}, "mcp:chatgpt"),
+    ],
+)
+def test_the_model_that_the_ai_names_is_the_second_word_of_the_agent(
+    http, captured_writes, model, agent
+):
+    """The dashboards read the model there, as from the Cursor hook's "cursor gpt-5": an app
+    names only itself to core."""
+    McpClient(http, client_name="ChatGPT").call(
+        "post_eval", eval_name="human-satisfaction", value=True, **model
+    )
+    assert [r.agent for r in captured_writes] == [agent]
 
 
 @pytest.mark.parametrize("skill", ["poem-creator", "remotion:render", "v1.2_tool"])
@@ -356,6 +377,14 @@ def test_written_messages_are_stored_with_each_rating_and_a_skill_rating_gets_it
         "Now a haiku about snow.",
         "Snow haiku",
     ]
+
+
+def test_written_messages_carry_the_model_that_the_ai_named(http, captured_writes):
+    mcp = McpClient(http, client_name="ChatGPT")
+    request_id = _rate(mcp, model="GPT-6.3")
+    mcp.call("post_trajectory", request_ids=[request_id], messages=WRITTEN)
+    [trajectory] = [r for r in captured_writes if isinstance(r, Transcript)]
+    assert trajectory.atif["agent"] == {"name": "mcp:chatgpt", "model_name": "gpt-6.3"}
 
 
 @pytest.mark.parametrize(

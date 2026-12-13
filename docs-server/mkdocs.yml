@@ -19,6 +19,7 @@ nav:
       - Overview: docs/README.md
       - Human evals: docs/human-evals.md
       - SDK: docs/sdk.md
+      - MCP: docs/mcp.md
       - Read the feedback: docs/read-the-feedback.md
       - Config and env: docs/config-and-env.md
       - Custom deploy: docs/custom-deploy.md

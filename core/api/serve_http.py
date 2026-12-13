@@ -1,6 +1,6 @@
 """core's API: send the plugin its settings and every client the evals, parse a person's reply
 into eval values, store eval values and consented trajectories, and serve the SDK files, the
-plugins' hook files and the docs site."""
+plugins' hook files and the docs site; and serve the MCP server at /mcp."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from api.build_trajectory import jsonl_to_atif
 from api.ingest_records import ingest_feedback, ingest_transcript
 from api.limit_request_rate import RateLimiter
 from api.record_schemas import Feedback, ReplyToParse, Transcript
+from api.serve_mcp import MCP_ROUTE, run_mcp
 from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -84,7 +85,8 @@ async def lifespan(_: FastAPI):
         pass
     # In the background, so core answers /healthz while presidio loads its models.
     threading.Thread(target=warm_up_redaction, name="warm-up-redaction", daemon=True).start()
-    yield
+    async with run_mcp():
+        yield
     close_adapters()
 
 
@@ -100,7 +102,10 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             return PlainTextResponse("request body too large", status_code=413)
 
         client_ip = (request.client.host if request.client else "") or "unknown"
-        if not _limiter.allow(client_ip):
+        # AI apps such as claude.ai reach /mcp from a few shared addresses, so each MCP
+        # session counts on its own.
+        mcp_session = request.headers.get("mcp-session-id") if request.url.path == "/mcp" else None
+        if not _limiter.allow(f"mcp:{mcp_session}" if mcp_session else client_ip):
             return PlainTextResponse("rate limit exceeded", status_code=429)
 
         # Enforce the cap for streamed uploads without Content-Length too.
@@ -327,6 +332,9 @@ async def post_trajectory(request: Request) -> dict[str, str]:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"transcript ingest failed: {e!r}") from e
     return {"status": "stored"}
 
+
+# The MCP server (api/serve_mcp.py), next to the routes above.
+app.router.routes.append(MCP_ROUTE)
 
 # The docs site docs-server/ builds. core's Dockerfile builds it into the image at the
 # same path relative to core/ as on a dev machine. Mounted last so it never shadows a

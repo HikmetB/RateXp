@@ -283,9 +283,10 @@ def _import_core_with(tmp_path, change) -> subprocess.CompletedProcess:
         ("labeling", "groups"),
         ("sdk", "enabled"),
         ("sdk", "reply_prompt"),
+        ("mcp", "enabled"),
     ],
 )
-def test_every_model_labeling_and_sdk_key_is_required(tmp_path, section, key):
+def test_every_model_labeling_sdk_and_mcp_key_is_required(tmp_path, section, key):
     def delete(config):
         parent = config
         for part in section.split("."):

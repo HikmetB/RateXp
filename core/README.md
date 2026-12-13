@@ -17,7 +17,7 @@ See [Quick start](../README.md#quick-start) in the README.
 ```text
 core/
 ├── sdk/                   the RateXp SDK for your own agent: one file per language over a shared base, the pip and npm packages
-├── api/                   routes, record schemas, rate limits, the ATIF trajectory builder and the local hourly delete
+├── api/                   routes, the MCP server, record schemas, rate limits, the ATIF trajectory builder and the local hourly delete
 ├── modules/
 │   ├── ai_model_call/     sends a request to the AI model and gets the answer back; labeling and eval_parsing both use it
 │   ├── atif_conversion/   converts your agent's messages (OpenAI or Anthropic format) into RateXp's conversation format (ATIF): one file per format
@@ -119,6 +119,8 @@ startup with an error.
 | `sdk` | The replies that an agent sends with the RateXp SDK to `POST /parse-eval-values`. See [SDK](../docs/sdk.md#the-reply-any-of-the-evals-in-the-persons-own-words). | |
 | `sdk.enabled` | Switches the SDK replies on or off. When `enabled` is false, or the endpoint of `model` is not set, `POST /parse-eval-values` answers 503. When the model fails, `POST /parse-eval-values` answers 502. | |
 | `sdk.reply_prompt` | The prompt of the AI model that reads each reply. core adds one line for each eval on offer at the end of the prompt: the name, the text, and the meaning of each label. | |
+| `mcp` | The MCP server at `/mcp`, for AI apps without the RateXp plugin. See [MCP](../docs/mcp.md). | |
+| `mcp.enabled` | Switches the MCP server on or off. When `enabled` is false, core answers `404` at `/mcp`. | |
 | `retention` | How many of the newest ratings a destination keeps. | |
 | `retention.keep_newest` | The number of the newest ratings that each destination keeps when the `retention` switch of the destination is on. | |
 | `write_adapters` | The destinations that core writes each submission to. The destinations are independent: core logs a failure of one destination and continues with the other destinations. If no destination accepts the submission, the request fails with `503`. Each adapter makes a different record, as the top of each file in [`modules/write/adapters/`](./modules/write/adapters/) tells. | |

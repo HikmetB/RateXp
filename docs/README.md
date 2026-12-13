@@ -8,6 +8,8 @@ RateXp Dynatrace app, the seeder and the docs site):
   eval.
 - **[SDK](./sdk.md):** How your own agent asks for a rating in the place where the run
   happened, with the RateXp SDK for Python or TypeScript.
+- **[MCP](./mcp.md):** How an AI app without the RateXp plugin asks the evals and stores the
+  values, with the RateXp MCP.
 - **[Read the feedback](./read-the-feedback.md):** Where to view the human evals, and how to
   filter, query and download the human evals.
 - **[Config and env](./config-and-env.md):** Where each component keeps its settings and its

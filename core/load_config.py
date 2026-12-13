@@ -313,6 +313,9 @@ if _missing_words:
 # The instructions of the model that reads each reply; parse_eval_values.py adds the evals.
 SDK_REPLY_PROMPT: str = _reply_prompt.strip()
 
+# The MCP server at /mcp (see api/serve_mcp.py).
+MCP_ENABLED: bool = bool(_require_in(_require("mcp"), "mcp", "enabled"))
+
 # How many of the newest ratings a write destination with `retention: true` keeps.
 KEEP_NEWEST_RATINGS: int = _require_in(_require("retention"), "retention", "keep_newest")
 if not isinstance(KEEP_NEWEST_RATINGS, int) or KEEP_NEWEST_RATINGS < 1:

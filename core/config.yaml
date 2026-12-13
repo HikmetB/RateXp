@@ -78,6 +78,10 @@ sdk:
     "not answered". is_rating is true only when the reply answers at least one eval. The
     evals:
 
+# The MCP server at /mcp, for AI apps without the RateXp plugin (docs/mcp.md).
+mcp:
+  enabled: true                  # false = core answers 404 at /mcp
+
 # How many of the newest ratings, and the conversations from the same time span, each write
 # destination below with `retention: true` keeps; ./README.md (retention) says how and when.
 retention:

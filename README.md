@@ -234,6 +234,38 @@ run happened, and the users answer in their own words.
 
 For more about the SDK, see [SDK](./docs/sdk.md).
 
+### <strong style="color: #0f9b67">Or</strong> anyone connects the RateXp MCP to their AI app
+
+<!-- shared:start mcp-quick-start -->
+The RateXp MCP is for AI apps without the RateXp plugin, for example claude.ai, ChatGPT or
+VS Code. The AI of the app posts the evals to the person, and stores the value of each eval
+that the person answers.
+
+1. **Connect the MCP:** Add the MCP server of RateXp to the AI app. RateXp needs no login.
+
+   <!-- tabs -->
+   **Claude Code:**
+
+   ```bash
+   claude mcp add --transport http ratexp https://ratexp-core.azurewebsites.net/mcp
+   ```
+
+   **Other AI apps:**
+
+   Add a custom connector or an MCP server with the address
+   `https://ratexp-core.azurewebsites.net/mcp`.
+
+2. **Rate:** Ask the AI to rate at any time. In Claude Code, type this command:
+
+   ```bash title="Claude Code"
+   /mcp__ratexp__rate
+   ```
+
+   The AI also offers the evals after about one in five finished tasks.
+<!-- shared:end mcp-quick-start -->
+
+For more about the MCP, see [MCP](./docs/mcp.md).
+
 <!-- shared:end quick-start -->
 
 ## What does a human eval include?
@@ -359,6 +391,7 @@ sequenceDiagram
 | <a id="feature-session-rating"></a>**Session rating** | The end user gives a human eval on the whole session. See [Available human evals](#available-human-evals-the-text-of-each-eval), [What does a human eval include?](#what-does-a-human-eval-include) and [Quick start](#quick-start). |
 | <a id="feature-skill-rating"></a>**Skill rating** | The end user gives a human eval on the most recent run of the last skill that ran. See [Available human evals](#available-human-evals-the-text-of-each-eval), [What does a human eval include?](#what-does-a-human-eval-include) and [Quick start](#quick-start). |
 | <a id="feature-sdk"></a>**SDK: qualify your custom agent with human evals** | RateXp offers an SDK that you can bundle with your own agent. The SDK is on [PyPI](https://pypi.org/project/ratexp/) and [npm](https://www.npmjs.com/package/@ratexp/ratexp). At the end of a run, the agent asks its users the human evals where the run happened. The users answer in their own words, and you see what your agent does well and what to improve. See [SDK](./docs/sdk.md). |
+| <a id="feature-mcp"></a>**MCP: rate in any AI app** | RateXp offers an MCP server for AI apps without the RateXp plugin, for example claude.ai, ChatGPT and VS Code. The AI of the app posts the evals to the person and stores the values. See [MCP](./docs/mcp.md). |
 | <a id="feature-human-evals"></a>**Human evals** | RateXp comes with a set of human evals, and you can add your own human evals. See [Available human evals](#available-human-evals-the-text-of-each-eval) and [Custom human evals](./docs/human-evals.md#custom-human-evals-copy-the-base-file). |
 | <a id="feature-central-settings"></a>**Central settings** | The admin of core can easily update the settings of the whole solution, for example how often the human eval survey opens. |
 | <a id="feature-comments"></a>**Comments** | Next to the eval values, the user can add an optional comment that explains the eval values further. |

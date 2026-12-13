@@ -48,10 +48,11 @@ See [Anyone](../README.md#or-anyone-connects-the-ratexp-mcp-to-their-ai-app) in 
 |---|---|---|
 | `get_evals` | Tool | Gives the evals, the default eval first: the text of each eval, its good label and its bad label, and what each label means. With `end_of_task` true, core gives the evals after about one in five finished tasks (`default_survey_every`), and no evals the other times. |
 | `post_eval` | Tool | Stores the value that the person gave one eval: `true` for the good label, `false` for the bad label, and the words of the person as the comment. |
-| `rate` | Prompt | Asks the AI to post the evals, and to store the value of each eval that the reply answers. In Claude Code, type `/mcp__ratexp__rate`. |
+| `rate` | Prompt | Asks the AI to post the evals, and to store the value of each eval that the reply answers. In Claude Code, type `/mcp__ratexp__rate`. The words are `mcp.rate_prompt` in `core/config.yaml`. |
 
 - **Instructions:** core also tells the AI of the app when to offer the evals, and to store
-  only the values that the person gave.
+  only the values that the person gave. The words are `mcp.instructions` in
+  `core/config.yaml`. See [core](../core/README.md#config-every-key-in-configyaml).
 - **The AI reads the reply:** The AI of the app sets `true` or `false` from the words of the
   person. The words go along as the comment, so the dashboards show what the person wrote.
 

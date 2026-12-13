@@ -284,6 +284,8 @@ def _import_core_with(tmp_path, change) -> subprocess.CompletedProcess:
         ("sdk", "enabled"),
         ("sdk", "reply_prompt"),
         ("mcp", "enabled"),
+        ("mcp", "instructions"),
+        ("mcp", "rate_prompt"),
     ],
 )
 def test_every_model_labeling_sdk_and_mcp_key_is_required(tmp_path, section, key):
@@ -316,6 +318,30 @@ def test_a_reply_prompt_core_could_not_read_the_answer_of_stops_core(tmp_path, p
     result = _import_core_with(tmp_path, rewrite)
     assert result.returncode != 0
     assert f"sdk.reply_prompt {complaint}" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "key, text, complaint",
+    [
+        ("instructions", "", "must be text"),
+        (
+            "instructions",
+            "Offer the evals with get_evals, store with post_eval.",
+            "must name end_of_task",
+        ),
+        ("rate_prompt", "Post the evals to me.", "must name get_evals, post_eval"),
+    ],
+    ids=["empty instructions", "no end_of_task", "rate prompt without tools"],
+)
+def test_an_mcp_text_without_the_tool_names_stops_core(tmp_path, key, text, complaint):
+    """An admin may reword the MCP texts, but the AI must still find RateXp's tools."""
+
+    def rewrite(config):
+        config["mcp"][key] = text
+
+    result = _import_core_with(tmp_path, rewrite)
+    assert result.returncode != 0
+    assert f"mcp.{key} {complaint}" in result.stderr
 
 
 @pytest.mark.parametrize("name", ["app_be_psql", "custom_psql", "phoenix"])

@@ -81,6 +81,28 @@ sdk:
 # The MCP server at /mcp, for AI apps without the RateXp plugin (docs/mcp.md).
 mcp:
   enabled: true                  # false = core answers 404 at /mcp
+  # What core tells each AI app about RateXp when the app connects. Keep the words
+  # get_evals, end_of_task and post_eval: the AI calls the tools of RateXp by these names.
+  instructions: |
+    RateXp collects human evals: the person you work for rates your work on a few evals.
+    Each eval has a text and two values, a good one and a bad one. Call them evals, never
+    questions.
+
+    - When you finish a task, call get_evals with end_of_task true. Post the evals to the
+      person only when the answer has ask true.
+    - When the person asks to rate, or runs the rate prompt, call get_evals and post the evals.
+    - Post each eval as its text with its good and its bad label, for example "Overall, are
+      you satisfied and did it meet your expectations? True / False", and invite a comment.
+    - When the person replies, call post_eval one time for each eval that the reply answers:
+      value true for the good label, false for the bad label, and the words of the person as
+      the comment.
+    - Never pick a value that the person did not give. Skip an eval that the reply leaves out.
+      If the reply answers no eval, carry on with the conversation.
+  # The message that the person picks as the rate prompt (/mcp__ratexp__rate in Claude Code).
+  # Keep the words get_evals and post_eval.
+  rate_prompt: >
+    Call the get_evals tool of RateXp and post the evals to me. When I reply, call post_eval
+    one time for each eval that I answered, with my words as the comment.
 
 # How many of the newest ratings, and the conversations from the same time span, each write
 # destination below with `retention: true` keeps; ./README.md (retention) says how and when.

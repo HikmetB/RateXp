@@ -21,7 +21,14 @@ from typing import TypedDict
 from anyio import to_thread
 from api.ingest_records import ingest_feedback
 from api.record_schemas import Feedback
-from load_config import DEFAULT_SURVEY_EVAL, DEFAULT_SURVEY_EVERY, EVALS, MCP_ENABLED
+from load_config import (
+    DEFAULT_SURVEY_EVAL,
+    DEFAULT_SURVEY_EVERY,
+    EVALS,
+    MCP_ENABLED,
+    MCP_INSTRUCTIONS,
+    MCP_RATE_PROMPT,
+)
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
@@ -29,21 +36,8 @@ from modules.write.dispatch_to_adapters import WriteError
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 
-INSTRUCTIONS = """\
-RateXp collects human evals: the person you work for rates your work on a few evals. Each \
-eval has a text and two values, a good one and a bad one.
-
-- When you finish a task, call get_evals with end_of_task true. Post the evals to the person \
-only when the answer has ask true.
-- When the person asks to rate, or runs the rate prompt, call get_evals and post the evals.
-- Post each eval as its text with its good and bad label, for example "Overall, are you \
-satisfied and did it meet your expectations? True / False", and invite a comment.
-- When the person replies, call post_eval once for each eval that the reply answers: value \
-true for the good label, false for the bad label, and the person's words as the comment.
-- Never pick a value that the person did not give. Skip an eval that the reply leaves out. If \
-the reply answers no eval, carry on with the conversation."""
-
-server = MCPServer("ratexp", instructions=INSTRUCTIONS)
+# The instructions and the rate prompt are config.yaml mcp.instructions and mcp.rate_prompt.
+server = MCPServer("ratexp", instructions=MCP_INSTRUCTIONS)
 
 
 class EvalToPost(TypedDict):
@@ -117,10 +111,7 @@ def _agent_of(ctx: Context) -> str:
 
 @server.prompt(name="rate", description="Rate this conversation on RateXp's evals.")
 def rate() -> str:
-    return (
-        "Call RateXp's get_evals tool and post the evals to me. When I reply, call post_eval "
-        "once for each eval that I answered, with my words as the comment."
-    )
+    return MCP_RATE_PROMPT
 
 
 class _McpEndpoint:

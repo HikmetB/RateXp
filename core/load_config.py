@@ -287,34 +287,55 @@ LABEL_GROUPS: dict[str, LabelGroup] = load_label_groups(
 )
 
 
+_PROMPT_MAX_CHARS = 4000
+
+
+def _prompt_text(section: dict, key: str, words: tuple[str, ...], why: str) -> str:
+    """config.yaml <key>: text an AI reads, at most _PROMPT_MAX_CHARS long, that names every
+    one of `words` (`why` tells the admin what the words are for); stops core otherwise."""
+    text = _require_in(section, key.split(".")[0], key.split(".")[1])
+    if not isinstance(text, str) or not text.strip():
+        raise RuntimeError(f"config.yaml {key} must be text")
+    if len(text) > _PROMPT_MAX_CHARS:
+        raise RuntimeError(f"config.yaml {key} must be at most {_PROMPT_MAX_CHARS} characters")
+    missing = [word for word in words if word not in text]
+    if missing:
+        raise RuntimeError(f"config.yaml {key} must name {', '.join(missing)}: {why}")
+    return text.strip()
+
+
 # What the model answers for an eval that a reply leaves out.
 NOT_ANSWERED = "not answered"
-# The words sdk.reply_prompt must name: the keys of the model's answer, and NOT_ANSWERED;
-# modules/eval_parsing/parse_eval_values.py reads the answer back with them.
-_REPLY_PROMPT_WORDS = ("values", "is_rating", f'"{NOT_ANSWERED}"')
-_REPLY_PROMPT_MAX_CHARS = 4000
 
 # The replies that POST /parse-eval-values reads (see modules/eval_parsing/).
 _SDK: dict = _require("sdk")
 SDK_ENABLED: bool = bool(_require_in(_SDK, "sdk", "enabled"))
-_reply_prompt = _require_in(_SDK, "sdk", "reply_prompt")
-if not isinstance(_reply_prompt, str) or not _reply_prompt.strip():
-    raise RuntimeError("config.yaml sdk.reply_prompt must be text")
-if len(_reply_prompt) > _REPLY_PROMPT_MAX_CHARS:
-    raise RuntimeError(
-        f"config.yaml sdk.reply_prompt must be at most {_REPLY_PROMPT_MAX_CHARS} characters"
-    )
-_missing_words = [word for word in _REPLY_PROMPT_WORDS if word not in _reply_prompt]
-if _missing_words:
-    raise RuntimeError(
-        f"config.yaml sdk.reply_prompt must name {', '.join(_missing_words)}: core reads the "
-        "model's answer back with these words"
-    )
 # The instructions of the model that reads each reply; parse_eval_values.py adds the evals.
-SDK_REPLY_PROMPT: str = _reply_prompt.strip()
+# The words are the keys of the model's answer, and NOT_ANSWERED.
+SDK_REPLY_PROMPT: str = _prompt_text(
+    _SDK,
+    "sdk.reply_prompt",
+    ("values", "is_rating", f'"{NOT_ANSWERED}"'),
+    "core reads the model's answer back with these words",
+)
 
-# The MCP server at /mcp (see api/serve_mcp.py).
-MCP_ENABLED: bool = bool(_require_in(_require("mcp"), "mcp", "enabled"))
+# The MCP server at /mcp (see api/serve_mcp.py): its switch, what it tells each AI app when
+# the app connects, and the rate prompt that the person picks. The words are the names of
+# the tools and of the argument that asks for the dice.
+_MCP: dict = _require("mcp")
+MCP_ENABLED: bool = bool(_require_in(_MCP, "mcp", "enabled"))
+MCP_INSTRUCTIONS: str = _prompt_text(
+    _MCP,
+    "mcp.instructions",
+    ("get_evals", "end_of_task", "post_eval"),
+    "the AI calls the tools of RateXp by these names",
+)
+MCP_RATE_PROMPT: str = _prompt_text(
+    _MCP,
+    "mcp.rate_prompt",
+    ("get_evals", "post_eval"),
+    "the AI calls the tools of RateXp by these names",
+)
 
 # How many of the newest ratings a write destination with `retention: true` keeps.
 KEEP_NEWEST_RATINGS: int = _require_in(_require("retention"), "retention", "keep_newest")

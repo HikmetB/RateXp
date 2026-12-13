@@ -121,6 +121,8 @@ startup with an error.
 | `sdk.reply_prompt` | The prompt of the AI model that reads each reply. core adds one line for each eval on offer at the end of the prompt: the name, the text, and the meaning of each label. | |
 | `mcp` | The MCP server at `/mcp`, for AI apps without the RateXp plugin. See [MCP](../docs/mcp.md). | |
 | `mcp.enabled` | Switches the MCP server on or off. When `enabled` is false, core answers `404` at `/mcp`. | |
+| `mcp.instructions` | What core tells each AI app about RateXp when the app connects: when to offer the evals, and how to store the values. | |
+| `mcp.rate_prompt` | The message that the person picks as the rate prompt of the MCP (`/mcp__ratexp__rate` in Claude Code). | |
 | `retention` | How many of the newest ratings a destination keeps. | |
 | `retention.keep_newest` | The number of the newest ratings that each destination keeps when the `retention` switch of the destination is on. | |
 | `write_adapters` | The destinations that core writes each submission to. The destinations are independent: core logs a failure of one destination and continues with the other destinations. If no destination accepts the submission, the request fails with `503`. Each adapter makes a different record, as the top of each file in [`modules/write/adapters/`](./modules/write/adapters/) tells. | |
@@ -184,6 +186,9 @@ startup with an error.
 - **`sdk`, Other languages:** The model reads replies in any language. To ask in another
   language, change the texts and labels of the evals. `reply_prompt` can stay in
   English.
+- **`mcp.instructions` and `mcp.rate_prompt`, Words to keep:** `get_evals` and `post_eval`,
+  and `end_of_task` in `instructions`. The AI calls the tools of RateXp by these names. core
+  does not start when one is missing. Each text is at most 4,000 characters.
 - **`retention`, Deletion:** The destination also keeps the conversations from the same time
   span, and deletes the older ratings and conversations permanently, one time each hour.
 - **`retention`, Who deletes:** The retention Function deletes (`retention_function/`). The web

@@ -13,7 +13,7 @@ from api import serve_http, serve_mcp
 from api.limit_request_rate import RateLimiter
 from api.record_schemas import Feedback
 from fastapi.testclient import TestClient
-from load_config import DEFAULT_SURVEY_EVAL, EVALS
+from load_config import DEFAULT_SURVEY_EVAL, EVALS, MCP_INSTRUCTIONS
 
 HEADERS = {"accept": "application/json, text/event-stream", "content-type": "application/json"}
 
@@ -78,17 +78,19 @@ def http(monkeypatch, captured_writes):
 def test_an_ai_app_sees_ratexp_its_instructions_two_tools_and_the_rate_prompt(http):
     mcp = McpClient(http)
     assert mcp.init["serverInfo"]["name"] == "ratexp"
-    assert "get_evals" in mcp.init["instructions"] and "post_eval" in mcp.init["instructions"]
+    assert mcp.init["instructions"] == MCP_INSTRUCTIONS, "config.yaml mcp.instructions"
     tools = {tool["name"]: tool for tool in mcp.request("tools/list")["tools"]}
     assert set(tools) == {"get_evals", "post_eval"}
     assert set(tools["post_eval"]["inputSchema"]["properties"]) == {"eval_name", "value", "comment"}
     assert [prompt["name"] for prompt in mcp.request("prompts/list")["prompts"]] == ["rate"]
 
 
-def test_the_rate_prompt_asks_for_the_evals_and_a_post_per_answered_eval(http):
+def test_the_rate_prompt_sends_the_words_of_config_yaml_as_the_person(http, monkeypatch):
+    """An admin may reword the rate prompt in config.yaml mcp.rate_prompt."""
+    monkeypatch.setattr(serve_mcp, "MCP_RATE_PROMPT", "Ruf get_evals auf, dann post_eval.")
     [message] = McpClient(http).request("prompts/get", {"name": "rate"})["messages"]
     assert message["role"] == "user"
-    assert "get_evals" in message["content"]["text"] and "post_eval" in message["content"]["text"]
+    assert message["content"]["text"] == "Ruf get_evals auf, dann post_eval."
 
 
 def test_asked_to_rate_get_evals_always_asks_with_every_eval_default_first(http):

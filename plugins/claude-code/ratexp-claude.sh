@@ -21,7 +21,7 @@ export LC_ALL=C
 DEFAULT_URL=https://ratexp-core.azurewebsites.net
 DEFAULT_EVERY=''
 DEFAULT_EVAL=''
-# The evals core offers, six fields each: the eval's name, its question - where
+# The evals core offers, six fields each: the eval's name, its text - where
 # {subject}, if used, becomes what is rated - then the label and description of the
 # good answer, and of the bad one.
 EVALS=()
@@ -311,13 +311,13 @@ triage() {
         *) return 1 ;;
     esac
 }
-# One of the evals in EVALS, by name: sets its question, and the label and
+# One of the evals in EVALS, by name: sets its text, and the label and
 # description of each answer. Fails for a name core does not offer.
 find_eval() {  # find_eval <name>
     local i
     for ((i=0; i+5<${#EVALS[@]}; i+=6)); do
         [[ ${EVALS[i]} == "$1" ]] || continue
-        eval_question=${EVALS[i+1]}
+        eval_text=${EVALS[i+1]}
         good_label=${EVALS[i+2]}; good_description=${EVALS[i+3]}
         bad_label=${EVALS[i+4]}; bad_description=${EVALS[i+5]}
         return 0
@@ -352,7 +352,7 @@ fetch_core_settings() {  # fetch_core_settings <file>
         for ((i=0; ; i++)); do
             get "$list" "$i"; (( node >= 0 )) || break
             entry=$node
-            for key in name question good_label good_description bad_label bad_description; do
+            for key in name text good_label good_description bad_label bad_description; do
                 get "$entry" "$key"; [[ $type == string ]] || fail
                 printf '%s\0' "$found"
             done
@@ -440,7 +440,7 @@ evals_loaded() {
 }
 # What the panel shows, as one JSON object: whether the every-Nth-turn survey is due
 # (the call consumes that), the newest skill that ran in the session (null for none),
-# and each eval's name, question, and the label and meaning of its good and its bad
+# and each eval's name, text, and the label and meaning of its good and its bad
 # answer. An object with only `error` when the evals cannot
 # be loaded.
 panel() {  # panel <session>
@@ -463,7 +463,7 @@ panel() {  # panel <session>
         (( i )) && out=$out,
         quote "${EVALS[i]}"; out=$out'{"name":'$quoted
         # One question serves the session and the skill alike.
-        quote "${EVALS[i+1]//"{subject}"/it}"; out=$out',"question":'$quoted
+        quote "${EVALS[i+1]//"{subject}"/it}"; out=$out',"text":'$quoted
         quote "${EVALS[i+2]}"; out=$out',"good":'$quoted
         quote "${EVALS[i+3]}"; out=$out',"good_description":'$quoted
         quote "${EVALS[i+4]}"; out=$out',"bad":'$quoted
@@ -479,7 +479,7 @@ panel() {  # panel <session>
 send() {  # send <session>
     local session=$1 field skill eval_name verdict comment start end size i
     local skill_done='' skill_start skill_end share sent stored line request fields transcript identity
-    local eval_question good_label good_description bad_label bad_description
+    local eval_text good_label good_description bad_label bad_description
     local -a answers rate_skill rate_eval rate_score rate_comment rate_start rate_end
     where_am_i "$session" || return 1
     evals_loaded || { printf 'RateXp: feedback not sent: the surveys could not be loaded from %s.\n' "$url"; return 0; }
@@ -523,7 +523,7 @@ main() {
     local input response answers annotations answer tool stored_tool born transcript size identity current
     local good=0 bad=0 share=0 keep=0 comment='' score='' rest part fields sent stored line
     local metadata questions signature expected token
-    local eval_name eval_question good_label good_description bad_label bad_description
+    local eval_name eval_text good_label good_description bad_label bad_description
     local settings mine latest
     local -a rate_skill rate_eval rate_score rate_comment rate_start rate_end
     for token in curl cksum mkdir rmdir mv date od stat head tail sort; do command -v "$token" >/dev/null || return; done
@@ -626,7 +626,7 @@ main() {
         fi
     fi
     if [[ $event == Stop ]]; then
-        question=${eval_question//"{subject}"/this Claude Code session}
+        question=${eval_text//"{subject}"/this Claude Code session}
         question="$question — check all that apply or type a comment."
         [[ -f $dir/ask ]] || return
         mkdir -- "$dir/stopped" 2>/dev/null || return

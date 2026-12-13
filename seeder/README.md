@@ -65,7 +65,7 @@ at startup with an error.
 | `schema_version` | The ATIF version on each seeded trajectory. The value is the same as in core. | |
 | `model` / `temperature` / `max_rounds` | The model that runs a skill or a session, how the model samples, and how many turns the model gets before the model must rate. | `MODEL`, for `model` only |
 | `core_url` | The core that the seeder sends the rating and the trajectory to. | `RATEXP_CORE_URL` |
-| `eval_name` | The eval that the rating answers, with the name of a file in the [`evals/`](../core/evals/) of core. The prompts below ask the question of the `eval_name` eval. The rating and the trajectory both carry the eval name. Thus, the Dynatrace dashboard can filter transcripts by eval. | |
+| `eval_name` | The eval that the rating answers, with the name of a file in the [`evals/`](../core/evals/) of core. The prompts below ask the `eval_name` eval. The rating and the trajectory both carry the eval name. Thus, the Dynatrace dashboard can filter transcripts by eval. | |
 | `interval_seconds` | The time between two rounds (one skill run, then one session run), for the local loop only. The deployed timers use `SEED_SCHEDULE`. | |
 | `critical_ratio` / `oversized_ratio` | The share of runs that give a harsh review, and the share of runs that the seeder makes too large on purpose. core stores an oversized run as a stub with only the metadata. | |
 | `system_prompt` / `task_prompt` | The instructions of the agent for a skill run. | |

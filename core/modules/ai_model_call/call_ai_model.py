@@ -2,8 +2,9 @@
 
 The model is the cheap Azure OpenAI deployment that config.yaml ``model`` names. Two
 callers share the model: modules/labeling/label_ratings.py, which labels a rating and its
-conversation, and modules/rating_extraction/extract_ratings.py, which takes the ratings
-out of each reply to an SDK rating question; each has its own switch in config.yaml. The model is reached with core's
+conversation, and modules/eval_parsing/parse_eval_values.py, which takes the eval values
+out of each reply to the evals that an SDK agent posts; each has its own switch in
+config.yaml. The model is reached with core's
 Managed Identity (or a developer's az login) - no key.
 """
 

@@ -16,7 +16,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#what-does-a-human-eval-include">What a human eval includes</a> ·
   <a href="#showcases-ratexp-in-action">Showcases</a> ·
-  <a href="#available-human-evals-the-question-of-each-eval">Available human evals</a> ·
+  <a href="#available-human-evals-the-text-of-each-eval">Available human evals</a> ·
   <a href="#how-ratexp-works-from-hook-to-destination">How RateXp works</a> ·
   <a href="#features-what-ratexp-does">Features</a> ·
   <a href="#the-ratexp-dynatrace-app-read-and-export-the-feedback">RateXp Dynatrace app</a> ·
@@ -33,9 +33,8 @@ pain.
 
 **How RateXp solves the problem:**
 - **The concept, human evals:** RateXp collects human evals (human feedback) on the agentic
-  experience, from the person who had the experience. Each eval asks specific
-  questions with specific objectives: satisfaction, task success, requirement adherence or time
-  saved. See [Available human evals](#available-human-evals-the-question-of-each-eval).
+  experience, from the person who had the experience. Each eval has a specific
+  objective: satisfaction, task success, requirement adherence or time saved. See [Available human evals](#available-human-evals-the-text-of-each-eval).
 - **The vehicle that delivers the human evals, RateXp:** RateXp brings the human eval to the
   user, in the coding agent. The user rates the whole session or a skill that the user ran.
   See [Write adapters](#feature-write-adapters), [Dashboard](#feature-dashboard) and
@@ -171,8 +170,8 @@ run happened, and the users answer in their own words.
    }
    ```
 
-2. **Ask for a rating at the end of a run:** Post a question about each eval where the person
-   is. Then send the eval values of the reply to RateXp.
+2. **Ask for a rating at the end of a run:** Post the evals where the person is. Then send the
+   eval values of the reply to RateXp.
 
    <!-- tabs -->
    **Python:**
@@ -184,9 +183,9 @@ run happened, and the users answer in their own words.
    # For your own core, set the environment variable RATEXP_URL, or pass core_url.
    rx = RateXp(agent="pr-review-agent")
 
-   # At the end of the run: post a question about each eval where the person is.
+   # At the end of the run: post the evals where the person is.
    evals = rx.get_evals()["evals"]
-   post_comment("\n".join(f"{e['question']} {e['good_label']} / {e['bad_label']}" for e in evals))
+   post_comment("\n".join(f"{e['text']} {e['good_label']} / {e['bad_label']}" for e in evals))
 
    # When the person replies: store the value of each eval that the reply answers.
    values = rx.parse_eval_values(reply_text)
@@ -214,9 +213,9 @@ run happened, and the users answer in their own words.
    // For your own core, set the environment variable RATEXP_URL, or pass coreUrl.
    const rx = new RateXp({ agent: "pr-review-agent" });
 
-   // At the end of the run: post a question about each eval where the person is.
+   // At the end of the run: post the evals where the person is.
    const { evals } = await rx.getEvals();
-   await postComment(evals.map((e) => `${e.question} ${e.good_label} / ${e.bad_label}`).join("\n"));
+   await postComment(evals.map((e) => `${e.text} ${e.good_label} / ${e.bad_label}`).join("\n"));
 
    // When the person replies: store the value of each eval that the reply answers.
    const values = await rx.parseEvalValues(replyText);
@@ -289,11 +288,11 @@ Dynatrace app shows the two ratings and the chat.
 <!-- /tabs -->
 
 <!-- shared:start available-human-evals -->
-## Available human evals: the question of each eval
+## Available human evals: the text of each eval
 
 The answer to each eval is **True** or **False**.
 
-| Eval | Question |
+| Eval | Text |
 |---|---|
 | `human-satisfaction` (default) | Overall, are you satisfied and did it meet your expectations? |
 | `human-task-success` | Did the agent actually solve what I wanted? |
@@ -357,10 +356,10 @@ sequenceDiagram
 | Feature | Description |
 |---|---|
 | <a id="feature-coding-agents"></a>**Support for multiple coding agents** | RateXp supports Claude Code and the Cursor CLI. |
-| <a id="feature-session-rating"></a>**Session rating** | The end user gives a human eval on the whole session. See [Available human evals](#available-human-evals-the-question-of-each-eval), [What does a human eval include?](#what-does-a-human-eval-include) and [Quick start](#quick-start). |
-| <a id="feature-skill-rating"></a>**Skill rating** | The end user gives a human eval on the most recent run of the last skill that ran. See [Available human evals](#available-human-evals-the-question-of-each-eval), [What does a human eval include?](#what-does-a-human-eval-include) and [Quick start](#quick-start). |
+| <a id="feature-session-rating"></a>**Session rating** | The end user gives a human eval on the whole session. See [Available human evals](#available-human-evals-the-text-of-each-eval), [What does a human eval include?](#what-does-a-human-eval-include) and [Quick start](#quick-start). |
+| <a id="feature-skill-rating"></a>**Skill rating** | The end user gives a human eval on the most recent run of the last skill that ran. See [Available human evals](#available-human-evals-the-text-of-each-eval), [What does a human eval include?](#what-does-a-human-eval-include) and [Quick start](#quick-start). |
 | <a id="feature-sdk"></a>**SDK: qualify your custom agent with human evals** | RateXp offers an SDK that you can bundle with your own agent. The SDK is on [PyPI](https://pypi.org/project/ratexp/) and [npm](https://www.npmjs.com/package/@ratexp/ratexp). At the end of a run, the agent asks its users the human evals where the run happened. The users answer in their own words, and you see what your agent does well and what to improve. See [SDK](./docs/sdk.md). |
-| <a id="feature-human-evals"></a>**Human evals** | RateXp comes with a set of human evals, and you can add your own human evals. See [Available human evals](#available-human-evals-the-question-of-each-eval) and [Custom human evals](./docs/human-evals.md#custom-human-evals-copy-the-base-file). |
+| <a id="feature-human-evals"></a>**Human evals** | RateXp comes with a set of human evals, and you can add your own human evals. See [Available human evals](#available-human-evals-the-text-of-each-eval) and [Custom human evals](./docs/human-evals.md#custom-human-evals-copy-the-base-file). |
 | <a id="feature-central-settings"></a>**Central settings** | The admin of core can easily update the settings of the whole solution, for example how often the human eval survey opens. |
 | <a id="feature-comments"></a>**Comments** | Next to the eval values, the user can add an optional comment that explains the eval values further. |
 | <a id="feature-transcripts"></a>**Transcripts** | RateXp stores the conversation of the rated run only with the consent of the user. The conversation contains the messages, the reasoning, the tool calls and the tool results, in a standard format (ATIF). The hook script uploads the conversation directly from the machine of the user. See [Redaction](#feature-redaction). |

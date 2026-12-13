@@ -1,4 +1,4 @@
-question: Overall, are you satisfied and did it meet your expectations?
+text: Overall, are you satisfied and did it meet your expectations?
 good:
   label: "True"
   description: I'm satisfied; it met my expectations.

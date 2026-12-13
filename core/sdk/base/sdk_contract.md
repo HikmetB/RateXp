@@ -49,7 +49,7 @@ also serves the same file for download. The docs page for the users of the SDK i
 | Call | Returns | HTTP requests to core |
 |---|---|---|
 | `RateXp(agent, core_url=None, timeout_seconds=30)` | The client | None. |
-| `get_evals()` | The default eval, and each eval with its question and its two answers | `GET /get-evals`. |
+| `get_evals()` | The default eval, and each eval with its text and its two answers | `GET /get-evals`. |
 | `parse_eval_values(reply, evals=None)` | The eval values in the reply: each answered eval with true for its good answer and false for its bad answer. Empty when the reply answers no eval. | `POST /parse-eval-values`. core stores nothing. |
 | `post_eval(eval_name, value, session_id, comment=None, skill_name=None)` | The `request_id` of the rating | `POST /post-eval`, with `score` 1 for true and 2 for false. |
 | `post_trajectory(messages, session_id, request_id, eval_name, value, comment=None, skill_name=None)` | Nothing | `POST /post-trajectory`. |

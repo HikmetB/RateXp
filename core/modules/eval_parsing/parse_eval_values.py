@@ -1,9 +1,8 @@
 """Take the eval values out of a person's answer in their own words: good, bad or no answer
 for each eval (POST /parse-eval-values).
 
-An agent that uses the RateXp SDK asks its own question where the person already is - a
-chat, a pull request, a Jira ticket - and passes the person's reply on with the SDK (see
-core/sdk/). The person answers any of the evals in their own words and any language. The AI
+An agent that uses the RateXp SDK posts the evals where the person already is - a chat, a
+pull request, a Jira ticket - and passes the person's reply on with the SDK (see core/sdk/). The person answers any of the evals in their own words and any language. The AI
 model (modules/ai_model_call/call_ai_model.py) takes the eval values out of every reply, in
 one call that returns a fixed shape. Nothing is stored here.
 
@@ -25,20 +24,20 @@ from modules.ai_model_call.call_ai_model import call_ai_model, is_ai_model_on
 from modules.redaction.redact_trajectory import redact_text
 
 
-def is_rating_extraction_on() -> bool:
+def is_eval_parsing_on() -> bool:
     """True when config.yaml sdk.enabled is on and the AI model's endpoint is set."""
     return bool(SDK_ENABLED and is_ai_model_on())
 
 
-def _question(survey: Eval) -> str:
-    # The hooks put the session or the skill in place of {subject}; the agent's own question
-    # is about its run, so "it", as in the plugin's rating panel.
-    return survey.question.replace("{subject}", "it")
+def _text(survey: Eval) -> str:
+    # The hooks put the session or the skill in place of {subject}; the evals the agent posts
+    # are about its run, so "it", as in the plugin's rating panel.
+    return survey.text.replace("{subject}", "it")
 
 
 def _instructions(evals: dict[str, Eval]) -> str:
     lines = [
-        f"- {name}: {_question(s)} {s.good_label} means: {s.good_description} "
+        f"- {name}: {_text(s)} {s.good_label} means: {s.good_description} "
         f"{s.bad_label} means: {s.bad_description}"
         for name, s in evals.items()
     ]
@@ -65,7 +64,7 @@ def _schema(evals: dict[str, Eval]) -> dict:
     }
 
 
-def extract_ratings(reply: str, evals: dict[str, Eval]) -> dict[str, bool]:
+def parse_eval_values(reply: str, evals: dict[str, Eval]) -> dict[str, bool]:
     """The eval values in `reply`: each answered eval on offer, True for its good label and
     False for its bad one; empty when the reply answers none.
 

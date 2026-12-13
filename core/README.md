@@ -19,11 +19,11 @@ core/
 ├── sdk/                   the RateXp SDK for your own agent: one file per language over a shared base, the pip and npm packages
 ├── api/                   routes, record schemas, rate limits, the ATIF trajectory builder and the local hourly delete
 ├── modules/
-│   ├── ai_model_call/     sends a question to the AI model and gets the answer back; labeling and rating_extraction both use it
+│   ├── ai_model_call/     sends a request to the AI model and gets the answer back; labeling and eval_parsing both use it
 │   ├── atif_conversion/   converts your agent's messages (OpenAI or Anthropic format) into RateXp's conversation format (ATIF): one file per format
 │   ├── dashboard/         the dashboards: a shared base, one file for each destination, the publish command
 │   ├── labeling/          gives each rating and each stored conversation a value for each label group
-│   ├── rating_extraction/ takes the ratings out of the person's answer in their own words: good, bad or no answer for each eval, and yes or no to storing the messages; also writes the question to ask
+│   ├── eval_parsing/      takes the eval values out of the person's answer in their own words: good, bad or no answer for each eval
 │   ├── redaction/         masks PII before storage: the presidio adapter or the azure adapter
 │   └── write/             the destinations, the fan-out and the SQL migrations
 ├── tests/                 the tests of core: mocked, with no network and no database
@@ -114,7 +114,7 @@ startup with an error.
 | `labeling.groups.feedback_theme` | Tells what the user praises or complains about, in pairs of opposite values (for example `Process is easy` and `Process is complex`). | |
 | `sdk` | The replies that an agent sends with the RateXp SDK to `POST /parse-eval-values`. See [SDK](../docs/sdk.md#the-reply-any-of-the-evals-in-the-persons-own-words). | |
 | `sdk.enabled` | Switches the SDK replies on or off. When `enabled` is false, or the endpoint of `model` is not set, `POST /parse-eval-values` answers 503. When the model fails, `POST /parse-eval-values` answers 502. | |
-| `sdk.reply_prompt` | The prompt of the AI model that reads each reply. core adds one line for each eval on offer at the end of the prompt: the name, the question, and the meaning of each label. | |
+| `sdk.reply_prompt` | The prompt of the AI model that reads each reply. core adds one line for each eval on offer at the end of the prompt: the name, the text, and the meaning of each label. | |
 | `retention` | How many of the newest ratings a destination keeps. | |
 | `retention.keep_newest` | The number of the newest ratings that each destination keeps when the `retention` switch of the destination is on. | |
 | `write_adapters` | The destinations that core writes each submission to. The destinations are independent: core logs a failure of one destination and continues with the other destinations. If no destination accepts the submission, the request fails with `503`. Each adapter makes a different record, as the top of each file in [`modules/write/adapters/`](./modules/write/adapters/) tells. | |
@@ -127,9 +127,9 @@ startup with an error.
 
 - **`default_survey_eval`, Eval file:** Each file in `evals/` is one eval. The file name is the
   name of the eval. The plugins send the name with each rating.
-- **`default_survey_eval`, eval `question`:** The question of the eval. The plugin replaces
+- **`default_survey_eval`, eval `text`:** The text of the eval. The plugin replaces
   `{subject}` with "this Claude Code session" in the Claude Code picker, and with "it" in the
-  rating panel and the Cursor CLI survey, where one question is for the session and for the
+  rating panel and the Cursor CLI survey, where one text is for the session and for the
   skill. In the prompt that reads an SDK reply, core replaces `{subject}` with "it".
 - **`default_survey_eval`, eval `label` and `description`:** The label (with no commas) and the
   description of the `good` answer and of the `bad` answer.
@@ -139,8 +139,8 @@ startup with an error.
   the eval file wins over the value in the base file.
 - **`default_survey_eval`, New eval:** To start a new eval, copy the base file. `base` itself is
   never an eval.
-- **`default_survey_eval`, New question:** A rating keeps only the name of the eval. Thus, a
-  survey with a new question needs a new name.
+- **`default_survey_eval`, New text:** A rating keeps only the name of the eval. Thus, an eval
+  with a new text needs a new name.
 - **`default_survey_eval`, Hook update:** core sends the evals to the plugin at
   `/get-core-settings`. Thus, users get a new or a changed eval at the start of their next session,
   with no new install.
@@ -176,7 +176,7 @@ startup with an error.
   reads the answer of the model back with these words, and does not start when one is
   missing. The prompt is at most 4,000 characters.
 - **`sdk`, Other languages:** The model reads replies in any language. To ask in another
-  language, change the questions and labels of the evals. `reply_prompt` can stay in
+  language, change the texts and labels of the evals. `reply_prompt` can stay in
   English.
 - **`retention`, Deletion:** The destination also keeps the conversations from the same time
   span, and deletes the older ratings and conversations permanently, one time each hour.

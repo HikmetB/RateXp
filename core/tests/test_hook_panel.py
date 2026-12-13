@@ -94,7 +94,7 @@ def test_the_panel_shows_every_eval_core_sent(h):
     first = shown["evals"][0]
     assert first == {
         "name": DEFAULT_EVAL,
-        "question": "Rate it",
+        "text": "Rate it",
         "good": "Good",
         "good_description": "The result was helpful.",
         "bad": "Bad",

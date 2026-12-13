@@ -1,4 +1,4 @@
-question: Did the agent actually solve what I wanted?
+text: Did the agent actually solve what I wanted?
 good:
   label: "True"
   description: It did what I wanted.

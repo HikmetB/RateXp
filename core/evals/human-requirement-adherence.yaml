@@ -1,4 +1,4 @@
-question: Did it follow my instructions and constraints?
+text: Did it follow my instructions and constraints?
 good:
   label: "True"
   description: It kept to my instructions and constraints.

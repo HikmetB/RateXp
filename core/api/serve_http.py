@@ -27,7 +27,7 @@ from load_config import (
     Eval,
 )
 from modules.atif_conversion.convert_to_atif import convert_to_atif
-from modules.rating_extraction.extract_ratings import extract_ratings, is_rating_extraction_on
+from modules.eval_parsing import parse_eval_values as eval_parsing
 from modules.redaction.redact_trajectory import warm_up_redaction
 from modules.write.dispatch_to_adapters import WriteError, close_adapters, prepare_adapters
 from pydantic import ValidationError
@@ -161,8 +161,8 @@ def _evals_as_json() -> list[dict]:
 
 @app.get("/get-evals")
 def get_evals() -> dict:
-    """The evals this core asks: the default eval, and each eval's question and its two
-    answers with what they mean."""
+    """The evals this core asks: the default eval, and each eval's text and its two answers
+    with what they mean."""
     return {"default_eval": DEFAULT_SURVEY_EVAL, "evals": _evals_as_json()}
 
 
@@ -212,14 +212,14 @@ async def parse_eval_values(request: Request) -> dict:
     except ValidationError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, e.errors()) from e
     offered = _offered_evals(reply.evals)
-    if not is_rating_extraction_on():
+    if not eval_parsing.is_eval_parsing_on():
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "this core cannot read replies: sdk.enabled is off, or the AI model is not set up",
         )
     # Reading the reply waits on a model; in a worker thread, so other requests go on meanwhile.
     try:
-        eval_values = await run_in_threadpool(extract_ratings, reply.reply, offered)
+        eval_values = await run_in_threadpool(eval_parsing.parse_eval_values, reply.reply, offered)
     except Exception as e:
         logger.warning("the AI model could not read a reply", exc_info=True)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"could not read the reply: {e!r}") from e

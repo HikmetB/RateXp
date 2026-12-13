@@ -21,8 +21,8 @@ run happened, and the users answer in their own words.
    }
    ```
 
-2. **Ask for a rating at the end of a run:** Post a question about each eval where the person
-   is. Then send the eval values of the reply to RateXp.
+2. **Ask for a rating at the end of a run:** Post the evals where the person is. Then send the
+   eval values of the reply to RateXp.
 
    ```typescript
    import { RateXp } from "@ratexp/ratexp";
@@ -31,9 +31,9 @@ run happened, and the users answer in their own words.
    // For your own core, set the environment variable RATEXP_URL, or pass coreUrl.
    const rx = new RateXp({ agent: "pr-review-agent" });
 
-   // At the end of the run: post a question about each eval where the person is.
+   // At the end of the run: post the evals where the person is.
    const { evals } = await rx.getEvals();
-   await postComment(evals.map((e) => `${e.question} ${e.good_label} / ${e.bad_label}`).join("\n"));
+   await postComment(evals.map((e) => `${e.text} ${e.good_label} / ${e.bad_label}`).join("\n"));
 
    // When the person replies: store the value of each eval that the reply answers.
    const values = await rx.parseEvalValues(replyText);

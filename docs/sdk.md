@@ -25,9 +25,9 @@ sequenceDiagram
     Note over P,C: At the end of a run
     A->>S: get_evals()
     S->>C: GET /get-evals
-    C-->>S: The evals and their questions
+    C-->>S: The evals: the text and the two labels of each eval
     S-->>A: The evals
-    A->>P: Post a question about each eval<br/>where the run happened
+    A->>P: Post the evals<br/>where the run happened
 
     Note over P,C: When the person replies
     P->>A: A reply in their own words
@@ -53,10 +53,10 @@ sequenceDiagram
 
 - **`RateXp(agent)`:** The name of your agent. The dashboards show the ratings under this
   name. To show the model too, add the model as the second word: `pr-review-agent gpt-5`.
-- **`evals`:** Optional, in `parse_eval_values`. The names of the evals that your question
-  asks, for example `parse_eval_values(reply, ["human-satisfaction"])`. Without names, the AI
+- **`evals`:** Optional, in `parse_eval_values`. The names of the evals that your agent
+  posted, for example `parse_eval_values(reply, ["human-satisfaction"])`. Without names, the AI
   model reads the reply for each eval of core. See
-  [Available human evals](../README.md#available-human-evals-the-question-of-each-eval).
+  [Available human evals](../README.md#available-human-evals-the-text-of-each-eval).
 - **`session_id`:** One ID for each run, for example the number of the pull request, the ID
   of the chat or the key of the Jira ticket.
 - **`skill_name`:** Optional, in `post_eval` and `post_trajectory`. The part of your agent
@@ -106,11 +106,10 @@ curl -fsSL https://ratexp-core.azurewebsites.net/get-typescript-sdk -o ratexp.ts
 
 ## The reply: any of the evals, in the person's own words
 
-This section shows how to write the question, and which eval values core finds in each
-reply.
+This section shows how to post the evals, and which eval values core finds in each reply.
 
-Your agent writes the question. `get_evals` gives the question and the two labels of each
-eval. For example, your agent posts this question:
+Your agent posts the evals. `get_evals` gives the text and the two labels of each eval. For
+example, your agent posts these evals:
 
 ```text
 Overall, are you satisfied and did it meet your expectations? True / False

@@ -8,16 +8,16 @@ Or download this one file from your RateXp core, with the address of that core i
 
     curl -fsSL https://ratexp-core.azurewebsites.net/get-python-sdk -o ratexp.py
 
-At the end of a run, your agent asks its own question where the person is (the chat, the pull
-request, the Jira ticket), built from the evals of core. The person answers any of the evals in
-their own words. Then your agent reads the eval values out of the reply, posts each one, and
-posts the run's messages when the person allowed it:
+At the end of a run, your agent posts the evals of core where the person is (the chat, the pull
+request, the Jira ticket). The person answers any of the evals in their own words. Then your
+agent reads the eval values out of the reply, posts each one, and posts the run's messages when
+the person allowed it:
 
     from ratexp import RateXp
 
     rx = RateXp(agent="pr-review-agent")
     evals = rx.get_evals()["evals"]
-    post_comment("\n".join(f"{e['question']} {e['good_label']} / {e['bad_label']}" for e in evals))
+    post_comment("\n".join(f"{e['text']} {e['good_label']} / {e['bad_label']}" for e in evals))
     ...  # the person replies, for example "satisfied yes, great review"
     for eval_name, value in rx.parse_eval_values(reply_text).items():
         request_id = rx.post_eval(eval_name, value, session_id="pr-42", comment=reply_text)
@@ -67,7 +67,7 @@ class RateXp:
         self.timeout_seconds = timeout_seconds
 
     def get_evals(self) -> dict:
-        """The evals of core: {"default_eval": <name>, "evals": [{"name", "question",
+        """The evals of core: {"default_eval": <name>, "evals": [{"name", "text",
         "good_label", "good_description", "bad_label", "bad_description"}, ...]}. One HTTP
         call."""
         return self._call("GET", "/get-evals")
@@ -75,7 +75,7 @@ class RateXp:
     def parse_eval_values(self, reply: str, evals: list[str] | None = None) -> dict[str, bool]:
         """The eval values in the person's reply: each answered eval, True for its good answer
         and False for its bad one; empty when the reply answers no eval. `evals` names the
-        evals your question offered; None means every eval of core. core stores nothing. One
+        evals your agent posted; None means every eval of core. core stores nothing. One
         HTTP call."""
         body: dict = {"reply": reply}
         if evals:

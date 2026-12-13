@@ -12,8 +12,8 @@ import json
 import pytest
 from load_config import Eval
 from modules.ai_model_call import call_ai_model
-from modules.rating_extraction import extract_ratings as extraction
-from modules.rating_extraction.extract_ratings import NOT_ANSWERED, extract_ratings
+from modules.eval_parsing import parse_eval_values as eval_parsing
+from modules.eval_parsing.parse_eval_values import NOT_ANSWERED, parse_eval_values
 
 ON_OFFER = {
     "human-satisfaction": Eval(
@@ -61,11 +61,11 @@ def _body(model) -> dict:
 
 
 def test_the_model_reads_the_reply_against_every_eval_on_offer(model):
-    extract_ratings("satisfied yes", ON_OFFER)
+    parse_eval_values("satisfied yes", ON_OFFER)
     body = _body(model)
     instructions = body["messages"][0]["content"]
     for name, survey in ON_OFFER.items():
-        assert name in instructions and survey.question in instructions
+        assert name in instructions and survey.text in instructions
         assert survey.good_description in instructions and survey.bad_description in instructions
     assert body["messages"][1]["content"] == "satisfied yes"
     schema = body["response_format"]["json_schema"]
@@ -78,8 +78,8 @@ def test_the_model_reads_the_reply_against_every_eval_on_offer(model):
 
 def test_the_model_gets_the_prompt_from_config_yaml_with_the_evals_after_it(model, monkeypatch):
     """An admin may rewrite the prompt in config.yaml sdk.reply_prompt."""
-    monkeypatch.setattr(extraction, "SDK_REPLY_PROMPT", "Lies die Antwort. Die Evals:")
-    extract_ratings("ja", ON_OFFER)
+    monkeypatch.setattr(eval_parsing, "SDK_REPLY_PROMPT", "Lies die Antwort. Die Evals:")
+    parse_eval_values("ja", ON_OFFER)
     lines = _body(model)["messages"][0]["content"].split("\n")
     assert lines[0] == "Lies die Antwort. Die Evals:"
     assert [line.split(":")[0] for line in lines[1:]] == [f"- {name}" for name in ON_OFFER]
@@ -87,20 +87,20 @@ def test_the_model_gets_the_prompt_from_config_yaml_with_the_evals_after_it(mode
 
 def test_each_answered_eval_maps_to_true_or_false_and_the_rest_drop_out(model):
     model["answer"]["answers"] = {"human-satisfaction": "True", "human-task-success": "False"}
-    assert extract_ratings("yes and no", ON_OFFER) == {
+    assert parse_eval_values("yes and no", ON_OFFER) == {
         "human-satisfaction": True,
         "human-task-success": False,
     }
     model["answer"]["answers"] = {"human-satisfaction": NOT_ANSWERED, "human-task-success": "True"}
-    assert extract_ratings("solved it", ON_OFFER) == {"human-task-success": True}
+    assert parse_eval_values("solved it", ON_OFFER) == {"human-task-success": True}
 
 
-def test_an_eval_question_with_subject_reads_it_in_the_prompt(model):
-    """The hooks fill {subject} with the session or the skill; the agent's own question is
+def test_an_eval_text_with_subject_reads_it_in_the_prompt(model):
+    """The hooks fill {subject} with the session or the skill; the evals the agent posts are
     about its run."""
     survey = Eval("Did {subject} help?", "Yes", "It helped.", "No", "It did not help.")
     model["answer"]["answers"] = {"helped": "Yes"}
-    extract_ratings("yes", {"helped": survey})
+    parse_eval_values("yes", {"helped": survey})
     assert "Did it help?" in _body(model)["messages"][0]["content"]
 
 
@@ -122,18 +122,18 @@ def test_a_reply_that_answers_no_eval_has_no_eval_values(model, answer):
         **answer,
         "answers": {**dict.fromkeys(ON_OFFER, NOT_ANSWERED), **answer["answers"]},
     }
-    assert extract_ratings("what about the tests?", ON_OFFER) == {}
+    assert parse_eval_values("what about the tests?", ON_OFFER) == {}
 
 
 def test_an_answer_off_the_labels_raises(model):
     model["answer"]["answers"] = {"human-satisfaction": "Maybe", "human-task-success": NOT_ANSWERED}
     with pytest.raises(ValueError, match="off the labels"):
-        extract_ratings("maybe", ON_OFFER)
+        parse_eval_values("maybe", ON_OFFER)
 
 
 def test_the_model_reads_the_reply_masked(model, monkeypatch):
-    monkeypatch.setattr(extraction, "redact_text", lambda text: text.replace("Ann", "<PERSON>"))
-    extract_ratings("yes, Ann loved it", ON_OFFER)
+    monkeypatch.setattr(eval_parsing, "redact_text", lambda text: text.replace("Ann", "<PERSON>"))
+    parse_eval_values("yes, Ann loved it", ON_OFFER)
     assert _body(model)["messages"][1]["content"] == "yes, <PERSON> loved it"
 
 
@@ -141,18 +141,18 @@ def test_a_failing_mask_raises_and_sends_nothing(model, monkeypatch):
     def boom(_text):
         raise RuntimeError("redaction down")
 
-    monkeypatch.setattr(extraction, "redact_text", boom)
+    monkeypatch.setattr(eval_parsing, "redact_text", boom)
     with pytest.raises(RuntimeError):
-        extract_ratings("yes", ON_OFFER)
+        parse_eval_values("yes", ON_OFFER)
     assert "request" not in model
 
 
 def test_an_empty_reply_has_no_eval_values_and_reaches_no_model(model):
-    assert extract_ratings("   ", ON_OFFER) == {}
+    assert parse_eval_values("   ", ON_OFFER) == {}
     assert "request" not in model
 
 
 def test_a_failing_model_raises_so_core_can_say_so(model):
     model["error"] = TimeoutError("read timed out")
     with pytest.raises(TimeoutError):
-        extract_ratings("yes, loved it", ON_OFFER)
+        parse_eval_values("yes, loved it", ON_OFFER)

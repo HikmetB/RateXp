@@ -7,12 +7,12 @@
       "call": "get_evals",
       "args": {},
       "core_answers": [
-        {"status": 200, "body": {"default_eval": "human-satisfaction", "evals": [{"name": "human-satisfaction", "question": "Overall, are you satisfied and did it meet your expectations?", "good_label": "True", "good_description": "I'm satisfied; it met my expectations.", "bad_label": "False", "bad_description": "I'm not satisfied; it fell short of my expectations."}]}}
+        {"status": 200, "body": {"default_eval": "human-satisfaction", "evals": [{"name": "human-satisfaction", "text": "Overall, are you satisfied and did it meet your expectations?", "good_label": "True", "good_description": "I'm satisfied; it met my expectations.", "bad_label": "False", "bad_description": "I'm not satisfied; it fell short of my expectations."}]}}
       ],
       "expected_requests": [
         {"method": "GET", "path": "/get-evals"}
       ],
-      "expected_result": {"default_eval": "human-satisfaction", "evals": [{"name": "human-satisfaction", "question": "Overall, are you satisfied and did it meet your expectations?", "good_label": "True", "good_description": "I'm satisfied; it met my expectations.", "bad_label": "False", "bad_description": "I'm not satisfied; it fell short of my expectations."}]}
+      "expected_result": {"default_eval": "human-satisfaction", "evals": [{"name": "human-satisfaction", "text": "Overall, are you satisfied and did it meet your expectations?", "good_label": "True", "good_description": "I'm satisfied; it met my expectations.", "bad_label": "False", "bad_description": "I'm not satisfied; it fell short of my expectations."}]}
     },
     {
       "name": "parse_eval_values returns the eval values of the reply",

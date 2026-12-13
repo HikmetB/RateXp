@@ -40,14 +40,14 @@ if DEFAULT_SURVEY_EVERY < 1:
 
 
 class Eval(NamedTuple):
-    """One survey: its question, and the label and description of each answer.
+    """One eval: its text, and the label and description of each answer.
 
     The plugin's hooks read these fields by these names, in this order, right after the
     eval's name (see api/serve_http.py). So a field is added, moved or renamed only
     together with the hooks.
     """
 
-    question: str
+    text: str
     good_label: str
     good_description: str
     bad_label: str
@@ -101,9 +101,9 @@ def load_evals(folder: Path) -> dict[str, Eval]:
             raise RuntimeError(f"{source}: an eval's name is lowercase letters, digits and -")
         survey = yaml.safe_load(path.read_text(encoding="utf-8"))
         if not isinstance(survey, dict):
-            raise RuntimeError(f"{source}: must hold a question, good and bad")
+            raise RuntimeError(f"{source}: must hold text, good and bad")
         survey = _laid_over(base, survey)
-        question = _eval_text(source, "question", survey.get("question"), 300)
+        text = _eval_text(source, "text", survey.get("text"), 300)
         answers: list[str] = []
         for answer in ("good", "bad"):
             given = survey.get(answer)
@@ -118,7 +118,7 @@ def load_evals(folder: Path) -> dict[str, Eval]:
             answers += [label, description]
         if answers[0] == answers[2]:
             raise RuntimeError(f"{source}: good and bad need different labels")
-        evals[path.stem] = Eval(question, *answers)
+        evals[path.stem] = Eval(text, *answers)
     if not evals:
         raise RuntimeError(f"{folder} holds no eval - add one as <name>.yaml")
     return evals
@@ -290,11 +290,11 @@ LABEL_GROUPS: dict[str, LabelGroup] = load_label_groups(
 # What the model answers for an eval that a reply leaves out.
 NOT_ANSWERED = "not answered"
 # The words sdk.reply_prompt must name: the keys of the model's answer, and NOT_ANSWERED;
-# modules/rating_extraction/extract_ratings.py reads the answer back with them.
+# modules/eval_parsing/parse_eval_values.py reads the answer back with them.
 _REPLY_PROMPT_WORDS = ("answers", "is_rating", f'"{NOT_ANSWERED}"')
 _REPLY_PROMPT_MAX_CHARS = 4000
 
-# The replies that POST /parse-eval-values reads (see modules/rating_extraction/).
+# The replies that POST /parse-eval-values reads (see modules/eval_parsing/).
 _SDK: dict = _require("sdk")
 SDK_ENABLED: bool = bool(_require_in(_SDK, "sdk", "enabled"))
 _reply_prompt = _require_in(_SDK, "sdk", "reply_prompt")
@@ -310,7 +310,7 @@ if _missing_words:
         f"config.yaml sdk.reply_prompt must name {', '.join(_missing_words)}: core reads the "
         "model's answer back with these words"
     )
-# The instructions of the model that reads each reply; extract_ratings.py adds the evals.
+# The instructions of the model that reads each reply; parse_eval_values.py adds the evals.
 SDK_REPLY_PROMPT: str = _reply_prompt.strip()
 
 # How many of the newest ratings a write destination with `retention: true` keeps.

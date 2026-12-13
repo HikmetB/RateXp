@@ -55,7 +55,7 @@ CURSOR_PLUGIN = CORE.parent / "plugins" / "cursor"
 PLUGIN_VERSION = "1.4.0"
 # The turns between surveys that core sends, where a real core sends config.yaml's.
 CORE_EVERY = 5
-# The evals core sends, where a real core sends its evals/, each as its question,
+# The evals core sends, where a real core sends its evals/, each as its text,
 # then the label and description of the good answer and of the bad one. The
 # default stands in for core's human-satisfaction, the one the picker asks; a test
 # that needs the picker to ask another makes that one core's default.
@@ -167,14 +167,14 @@ def settings_answer(version=PLUGIN_VERSION, every=32768, default_eval=DEFAULT_EV
         "evals": [
             {
                 "name": name,
-                "question": question,
+                "text": text,
                 "good_label": good_label,
                 "good_description": good_description,
                 "bad_label": bad_label,
                 "bad_description": bad_description,
             }
             for name, (
-                question,
+                text,
                 good_label,
                 good_description,
                 bad_label,

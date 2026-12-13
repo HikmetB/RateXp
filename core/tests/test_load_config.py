@@ -31,7 +31,7 @@ from load_config import (
 ROOT = Path(__file__).resolve().parents[2]
 
 WORTH_IT = """\
-question: Was {subject} worth it?
+text: Was {subject} worth it?
 good:
   label: Worth it
   description: It saved me time.
@@ -52,11 +52,11 @@ def test_the_default_eval_core_ships_is_one_of_its_evals():
     assert DEFAULT_SURVEY_EVAL in EVALS
 
 
-def test_the_readme_lists_every_eval_with_its_question():
+def test_the_readme_lists_every_eval_with_its_text():
     """Its "Available human evals" table repeats evals/: an eval changed without it fails here."""
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     table = dict(re.findall(r"^\| `([a-z0-9-]+)`(?: \(default\))? \| (.+?) \|$", text, re.M))
-    assert table == {name: survey.question for name, survey in EVALS.items()}
+    assert table == {name: survey.text for name, survey in EVALS.items()}
     assert f"| `{DEFAULT_SURVEY_EVAL}` (default) |" in text
 
 
@@ -105,10 +105,10 @@ def test_a_broken_eval_stops_core_at_startup(tmp_path, text, complaint):
         load_evals(_evals_folder(tmp_path, **{"worth-it": text}))
 
 
-def test_a_question_need_not_name_what_is_rated(tmp_path):
+def test_an_eval_text_need_not_name_what_is_rated(tmp_path):
     # The wording is the admin's; the picker's consent line names the session or skill.
     text = WORTH_IT.replace("Was {subject} worth it?", "Was it worth it?")
-    assert load_evals(_evals_folder(tmp_path, **{"worth-it": text}))["worth-it"].question == (
+    assert load_evals(_evals_folder(tmp_path, **{"worth-it": text}))["worth-it"].text == (
         "Was it worth it?"
     )
 
@@ -131,7 +131,7 @@ bad:
 """
 # An eval giving only what differs from TRUE_FALSE_BASE.
 WORDING_ONLY = """\
-question: Was {subject} worth it?
+text: Was {subject} worth it?
 good:
   description: It saved me time.
 bad:
@@ -177,11 +177,11 @@ def test_a_base_that_is_not_a_mapping_stops_core_at_startup(tmp_path):
 def test_a_copy_of_the_shipped_base_with_its_fields_filled_in_is_an_eval(tmp_path):
     # base.yaml doubles as the starting point: uncommenting its fields is a whole eval.
     shipped = (ROOT / "core" / "evals" / "base.yaml").read_text(encoding="utf-8")
-    filled = re.sub(r"^( *)# (question|description): ", r"\1\2: ", shipped, flags=re.M)
+    filled = re.sub(r"^( *)# (text|description): ", r"\1\2: ", shipped, flags=re.M)
     folder = _evals_folder(tmp_path, base=shipped, **{"did-it-help": filled})
     survey = load_evals(folder)["did-it-help"]
     assert (survey.good_label, survey.bad_label) == ("True", "False")
-    assert survey.question.startswith("Did {subject}")
+    assert survey.text.startswith("Did {subject}")
 
 
 GOOD_GROUPS = {

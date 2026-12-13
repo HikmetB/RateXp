@@ -51,8 +51,8 @@ def reader(monkeypatch) -> dict:
             raise seen["error"]
         return seen["returns"]
 
-    monkeypatch.setattr(serve_http, "is_rating_extraction_on", lambda: True)
-    monkeypatch.setattr(serve_http, "extract_ratings", fake_read)
+    monkeypatch.setattr(serve_http.eval_parsing, "is_eval_parsing_on", lambda: True)
+    monkeypatch.setattr(serve_http.eval_parsing, "parse_eval_values", fake_read)
     return seen
 
 
@@ -93,10 +93,10 @@ def test_without_the_ai_model_a_reply_answers_503(client):
 
 def test_with_sdk_switched_off_a_reply_answers_503_even_with_the_ai_model_on(client, monkeypatch):
     from modules.ai_model_call import call_ai_model
-    from modules.rating_extraction import extract_ratings as extraction
+    from modules.eval_parsing import parse_eval_values as eval_parsing
 
     monkeypatch.setattr(call_ai_model, "MODEL_ENDPOINT", "https://aoai.example/")
-    monkeypatch.setattr(extraction, "SDK_ENABLED", False)
+    monkeypatch.setattr(eval_parsing, "SDK_ENABLED", False)
     response = client.post("/parse-eval-values", json={"reply": "True"})
     assert response.status_code == 503
     assert "sdk.enabled" in response.text

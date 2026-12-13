@@ -43,7 +43,7 @@ const SURVEY = {
   evals: [
     {
       name: 'human-satisfaction',
-      question: 'Are you satisfied?',
+      text: 'Are you satisfied?',
       good: 'True',
       good_description: 'It met my expectations.',
       bad: 'False',
@@ -51,7 +51,7 @@ const SURVEY = {
     },
     {
       name: 'human-time-saved',
-      question: 'Did it make you faster?',
+      text: 'Did it make you faster?',
       good: 'True',
       good_description: 'It saved me time.',
       bad: 'False',

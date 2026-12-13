@@ -44,7 +44,7 @@ const SHOWN_MS = 3000
 
 type Eval = {
   name: string
-  question: string
+  text: string
   good: string
   good_description: string
   bad: string
@@ -510,7 +510,7 @@ function drawPanel($: EngineInterface, e: ResolveInput, shown: Survey, hint: str
           const width = Math.max(one.good.length, one.bad.length)
           return (
             <Box key={`eval-${one.name}`} flexDirection="column">
-              <Text bold>{one.question}</Text>
+              <Text bold>{one.text}</Text>
               <Box gap={1}>
                 <Button key={`good-${one.name}`} plain onPress={pick(one.name, 'good')}>
                   <Text color="green">{answerTick(one.good, verdicts[one.name] === 'good', width)}</Text>

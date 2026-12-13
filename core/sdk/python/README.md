@@ -19,8 +19,8 @@ run happened, and the users answer in their own words.
    ratexp
    ```
 
-2. **Ask for a rating at the end of a run:** Post a question about each eval where the person
-   is. Then send the eval values of the reply to RateXp.
+2. **Ask for a rating at the end of a run:** Post the evals where the person is. Then send the
+   eval values of the reply to RateXp.
 
    ```python
    from ratexp import RateXp
@@ -29,9 +29,9 @@ run happened, and the users answer in their own words.
    # For your own core, set the environment variable RATEXP_URL, or pass core_url.
    rx = RateXp(agent="pr-review-agent")
 
-   # At the end of the run: post a question about each eval where the person is.
+   # At the end of the run: post the evals where the person is.
    evals = rx.get_evals()["evals"]
-   post_comment("\n".join(f"{e['question']} {e['good_label']} / {e['bad_label']}" for e in evals))
+   post_comment("\n".join(f"{e['text']} {e['good_label']} / {e['bad_label']}" for e in evals))
 
    # When the person replies: store the value of each eval that the reply answers.
    values = rx.parse_eval_values(reply_text)

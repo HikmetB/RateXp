@@ -72,8 +72,8 @@ sdk:
   # offer at the end. Keep the words answers, is_rating and "not answered": core reads the
   # model's answer back with them.
   reply_prompt: >
-    A person used an AI agent and was then asked about its work. The question offered the
-    evals below; the person may answer any of them, in any words and any language. Read the
+    A person used an AI agent and was then shown the evals below about its work; the person
+    may answer any of them, in any words and any language. Read the
     person's reply. answers holds, for each eval, the label the person picked for it, or
     "not answered". is_rating is true only when the reply answers at least one eval. The
     evals:

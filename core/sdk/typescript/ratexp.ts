@@ -9,16 +9,16 @@
  *
  *     curl -fsSL https://ratexp-core.azurewebsites.net/get-typescript-sdk -o ratexp.ts
  *
- * At the end of a run, your agent asks its own question where the person is (the chat, the
- * pull request, the Jira ticket), built from the evals of core. The person answers any of the
- * evals in their own words. Then your agent reads the eval values out of the reply, posts each
- * one, and posts the run's messages when the person allowed it:
+ * At the end of a run, your agent posts the evals of core where the person is (the chat, the
+ * pull request, the Jira ticket). The person answers any of the evals in their own words. Then
+ * your agent reads the eval values out of the reply, posts each one, and posts the run's
+ * messages when the person allowed it:
  *
  *     import { RateXp } from "@ratexp/ratexp"; // or "./ratexp" for the downloaded file
  *
  *     const rx = new RateXp({ agent: "pr-review-agent" });
  *     const { evals } = await rx.getEvals();
- *     await postComment(evals.map((e) => `${e.question} ${e.good_label} / ${e.bad_label}`).join("\n"));
+ *     await postComment(evals.map((e) => `${e.text} ${e.good_label} / ${e.bad_label}`).join("\n"));
  *     // ... the person replies, for example "satisfied yes, great review"
  *     for (const [evalName, value] of Object.entries(await rx.parseEvalValues(replyText))) {
  *       const requestId = await rx.postEval(evalName, value, { sessionId: "pr-42", comment: replyText });
@@ -36,10 +36,10 @@
 // download from a core holds that core's address here instead.
 export const CORE_URL: string = "https://ratexp-core.azurewebsites.net";
 
-/** One eval of core: its question, and the label and meaning of each answer. */
+/** One eval of core: its text, and the label and meaning of each answer. */
 export interface Eval {
   name: string;
-  question: string;
+  text: string;
   good_label: string;
   good_description: string;
   bad_label: string;
@@ -83,7 +83,7 @@ export class RateXp {
     this.timeoutMs = options.timeoutMs ?? 30_000;
   }
 
-  /** The evals of core, each with its question and the label and meaning of each answer. One HTTP call. */
+  /** The evals of core, each with its text and the label and meaning of each answer. One HTTP call. */
   async getEvals(): Promise<EvalList> {
     return this.call("GET", "/get-evals");
   }
@@ -91,7 +91,7 @@ export class RateXp {
   /**
    * The eval values in the person's reply: each answered eval, true for its good answer and
    * false for its bad one; empty when the reply answers no eval. `evals` names the evals your
-   * question offered; none means every eval of core. core stores nothing. One HTTP call.
+   * agent posted; none means every eval of core. core stores nothing. One HTTP call.
    */
   async parseEvalValues(reply: string, evals?: string[]): Promise<Record<string, boolean>> {
     const body: Record<string, unknown> = { reply };

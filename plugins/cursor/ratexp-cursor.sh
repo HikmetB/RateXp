@@ -30,7 +30,7 @@ export LC_ALL=C
 DEFAULT_URL=https://ratexp-core.azurewebsites.net
 DEFAULT_EVERY=''
 DEFAULT_EVAL=''
-# The evals core offers, six fields each: the eval's name, its question - where
+# The evals core offers, six fields each: the eval's name, its text - where
 # {subject}, if used, becomes what is rated - then the label and description of the
 # good answer, and of the bad one.
 EVALS=()
@@ -160,13 +160,13 @@ quote() {
     done
     quoted=$out'"'
 }
-# One of the evals in EVALS, by name: sets its question, and the label and
+# One of the evals in EVALS, by name: sets its text, and the label and
 # description of each answer. Fails for a name core does not offer.
 find_eval() {  # find_eval <name>
     local i
     for ((i=0; i+5<${#EVALS[@]}; i+=6)); do
         [[ ${EVALS[i]} == "$1" ]] || continue
-        eval_question=${EVALS[i+1]}
+        eval_text=${EVALS[i+1]}
         good_label=${EVALS[i+2]}; good_description=${EVALS[i+3]}
         bad_label=${EVALS[i+4]}; bad_description=${EVALS[i+5]}
         return 0
@@ -213,7 +213,7 @@ fetch_core_settings() {  # fetch_core_settings <file>
         for ((i=0; ; i++)); do
             get "$list" "$i"; (( node >= 0 )) || break
             entry=$node
-            for key in name question good_label good_description bad_label bad_description; do
+            for key in name text good_label good_description bad_label bad_description; do
                 get "$entry" "$key"; [[ $type == string ]] || fail
                 printf '%s\0' "$found"
             done
@@ -625,7 +625,7 @@ report() {
     local what=${1-} sharing=${2-} comment=${3-} token candidate newest newest_born chat now dir pending born
     local session size identity skill skill_start skill_end model target i share sent stored line
     local request fields transcript unknown
-    local eval_question good_label good_description bad_label bad_description
+    local eval_text good_label good_description bad_label bad_description
     local -a args targets rate_skill rate_eval rate_score rate_comment rate_start rate_end
     for token in curl cksum mkdir date od stat head tail; do command -v "$token" >/dev/null || return 1; done
     case $what in

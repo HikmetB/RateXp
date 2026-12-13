@@ -1,4 +1,4 @@
-"""POST /transcript: a consented trajectory, as raw .jsonl or as ready-made ATIF.
+"""POST /post-trajectory: a consented trajectory, as raw .jsonl or as ready-made ATIF.
 
 `client`, `captured_writes` and `no_destination_accepts` come from conftest.py.
 """
@@ -36,7 +36,7 @@ def _multipart(**overrides) -> dict:
 
 
 def test_a_form_post_converts_the_session_file_and_stores_it(client, captured_writes):
-    response = client.post("/transcript", files=_multipart())
+    response = client.post("/post-trajectory", files=_multipart())
     assert response.status_code == 201
     assert response.json() == {"status": "stored"}
     record = captured_writes[-1]
@@ -57,7 +57,7 @@ def test_a_multi_megabyte_upload_is_read_rather_than_refused_unread(client, capt
     big = "\n".join([line] * (2 * 1024 * 1024 // len(line)))
     assert len(big) > 1024 * 1024  # past Starlette's default, so the cap is in play
 
-    response = client.post("/transcript", files=_multipart(transcript=big))
+    response = client.post("/post-trajectory", files=_multipart(transcript=big))
     assert response.status_code == 201  # a 400 here means the part was refused unread
     # It arrived whole. Being past max_transcript_bytes, it stores as the stub.
     assert captured_writes[-1].atif["oversized"]["byte_size"] > 1024 * 1024
@@ -66,7 +66,7 @@ def test_a_multi_megabyte_upload_is_read_rather_than_refused_unread(client, capt
 def test_a_json_post_may_carry_a_ready_made_trajectory(client, captured_writes):
     # The seeder builds ATIF itself rather than replaying a Claude Code session.
     response = client.post(
-        "/transcript",
+        "/post-trajectory",
         json={
             "session_id": "s9",
             "skill_name": "cheerful",
@@ -80,13 +80,13 @@ def test_a_json_post_may_carry_a_ready_made_trajectory(client, captured_writes):
 
 
 def test_a_blank_transcript_field_is_refused(client, captured_writes):
-    assert client.post("/transcript", files=_multipart(transcript="   ")).status_code == 422
+    assert client.post("/post-trajectory", files=_multipart(transcript="   ")).status_code == 422
     assert captured_writes == []
 
 
 def test_a_json_body_that_is_not_an_object_is_refused(client, captured_writes):
     response = client.post(
-        "/transcript", content=b"[1, 2]", headers={"content-type": "application/json"}
+        "/post-trajectory", content=b"[1, 2]", headers={"content-type": "application/json"}
     )
     assert response.status_code == 422
     assert captured_writes == []
@@ -96,7 +96,7 @@ def test_a_file_part_is_not_read_as_a_text_field(client, captured_writes):
     # The hook streams the .jsonl as text (`curl --form 'transcript=<-'`). A part
     # uploaded as a file is dropped, leaving nothing to convert.
     response = client.post(
-        "/transcript", files={**_multipart(), "transcript": ("s.jsonl", RAW_JSONL.encode())}
+        "/post-trajectory", files={**_multipart(), "transcript": ("s.jsonl", RAW_JSONL.encode())}
     )
     assert response.status_code == 422
     assert captured_writes == []
@@ -114,25 +114,25 @@ def test_a_redaction_failure_answers_502_not_503(client, captured_writes, monkey
         raise RuntimeError("language service down")
 
     monkeypatch.setattr(ingest_records, "redact_atif", boom)
-    assert client.post("/transcript", files=_multipart()).status_code == 502
+    assert client.post("/post-trajectory", files=_multipart()).status_code == 502
     assert captured_writes == []
 
 
 def test_a_trajectory_no_destination_accepted_answers_503(client, no_destination_accepts):
-    assert client.post("/transcript", files=_multipart()).status_code == 503
+    assert client.post("/post-trajectory", files=_multipart()).status_code == 503
 
 
 def test_the_agent_that_produced_the_run_is_required(client, captured_writes):
     """Nothing can be made of a trajectory that does not say which runtime wrote it."""
     fields = {name: value for name, value in _multipart().items() if name != "agent"}
-    assert client.post("/transcript", files=fields).status_code == 422
+    assert client.post("/post-trajectory", files=fields).status_code == 422
     assert captured_writes == []
 
 
 def test_the_eval_the_run_was_rated_against_rides_with_its_trajectory(client, captured_writes):
     """The hook posts the same fields with the transcript as with the rating, so a
     dashboard can split trajectories by eval without joining on the rating."""
-    response = client.post("/transcript", files=_multipart(eval_name="human-satisfaction"))
+    response = client.post("/post-trajectory", files=_multipart(eval_name="human-satisfaction"))
     assert response.status_code == 201
     assert captured_writes[-1].eval_name == "human-satisfaction"
 
@@ -140,7 +140,7 @@ def test_the_eval_the_run_was_rated_against_rides_with_its_trajectory(client, ca
 def test_a_trajectory_for_a_whole_session_carries_no_skill(client, captured_writes):
     """A session is not rated against any one skill, so it arrives without a name."""
     fields = {name: value for name, value in _multipart().items() if name != "skill_name"}
-    assert client.post("/transcript", files=fields).status_code == 201
+    assert client.post("/post-trajectory", files=fields).status_code == 201
     assert captured_writes[-1].skill_name is None
 
 
@@ -157,7 +157,7 @@ def test_a_labeling_failure_still_stores_the_trajectory_with_201(
 
     monkeypatch.setattr(call_ai_model, "MODEL_ENDPOINT", "https://aoai.example/")
     monkeypatch.setattr(label_ratings, "_ask_model", boom)
-    assert client.post("/transcript", files=_multipart()).status_code == 201
+    assert client.post("/post-trajectory", files=_multipart()).status_code == 201
     stored = captured_writes[-1]
     assert stored.labels == {}
 
@@ -177,6 +177,6 @@ def test_the_ratings_score_and_comment_label_the_trajectory_but_are_not_stored(
 
     monkeypatch.setattr(ingest_records, "label_rating", label)
     files = {**_multipart(), "score": (None, "2"), "comment": (None, "far too slow")}
-    assert client.post("/transcript", files=files).status_code == 201
+    assert client.post("/post-trajectory", files=files).status_code == 201
     assert (seen["score"], seen["comment"]) == (2, "far too slow")
     assert captured_writes[-1].labels == {"feedback_theme": "Completion is slow"}

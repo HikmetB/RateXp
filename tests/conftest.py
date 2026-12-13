@@ -68,7 +68,7 @@ def post_feedback(core_url, http):
     """POST a rating to core the way the hook does; returns the response."""
 
     def _post(**fields) -> httpx.Response:
-        return http.post(f"{core_url}/feedback", files=_form(fields))
+        return http.post(f"{core_url}/post-eval", files=_form(fields))
 
     return _post
 
@@ -83,7 +83,7 @@ def post_transcript(core_url, http):
 
     def _post(**fields) -> httpx.Response:
         if "atif" in fields:
-            return http.post(f"{core_url}/transcript", json=fields, timeout=30)
-        return http.post(f"{core_url}/transcript", files=_form(fields), timeout=30)
+            return http.post(f"{core_url}/post-trajectory", json=fields, timeout=30)
+        return http.post(f"{core_url}/post-trajectory", files=_form(fields), timeout=30)
 
     return _post

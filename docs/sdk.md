@@ -23,48 +23,48 @@ sequenceDiagram
     participant D as Destinations
 
     Note over P,C: At the end of a run
-    A->>S: rating_question(evals)
-    S->>C: GET /rating-question
-    C-->>S: The question
-    S-->>A: The question
-    A->>P: Post the question<br/>where the run happened
+    A->>S: get_evals()
+    S->>C: GET /get-evals
+    C-->>S: The evals and their questions
+    S-->>A: The evals
+    A->>P: Post a question about each eval<br/>where the run happened
 
-    Note over P,D: When the person replies
+    Note over P,C: When the person replies
     P->>A: A reply in their own words
-    A->>S: send_reply(reply,<br/>session_id, messages)
-    S->>C: POST /reply
-    C->>C: Read the masked reply<br/>with the AI model,<br/>label each rating
-    C->>D: Write one rating for<br/>each answered eval
-    C-->>S: The ratings<br/>(answers, store, comment)
-    opt The reply says store
-        S->>C: POST /transcript<br/>for each rating
+    A->>S: parse_eval_values(reply)
+    S->>C: POST /parse-eval-values
+    C->>C: Read the masked reply<br/>with the AI model
+    C-->>S: The eval values
+    S-->>A: The eval values, or none when<br/>the reply answers no eval
+
+    Note over A,D: For each eval value
+    A->>S: post_eval(eval_name, value,<br/>session_id, comment)
+    S->>C: POST /post-eval
+    C->>C: Label the rating
+    C->>D: Write the rating
+    S-->>A: The request ID of the rating
+    opt The person allows sharing
+        A->>S: post_trajectory(messages,<br/>session_id, request_id)
+        S->>C: POST /post-trajectory
         C->>C: Mask the personal data,<br/>label the conversation
         C->>D: Write the conversation
     end
-    S-->>A: The ratings, or nothing when<br/>the reply answers no eval
-
-    Note over P,D: Or, with your own buttons
-    A->>S: evals()
-    S->>C: GET /evals
-    C-->>S: The evals and their questions
-    S-->>A: The evals
-    P->>A: True or False for each eval,<br/>yes or no to store
-    A->>S: send_rating(answers,<br/>session_id, store, messages)
-    S->>C: POST /feedback for each eval,<br/>POST /transcript when store is true
-    C->>D: Write the ratings,<br/>and the conversation
 ```
 
 - **`RateXp(agent)`:** The name of your agent. The dashboards show the ratings under this
   name. To show the model too, add the model as the second word: `pr-review-agent gpt-5`.
-- **`evals`:** Optional. The names of the evals to ask, for example
-  `rating_question(["human-satisfaction"])`. Without names, the question asks every eval of
-  core, with the default eval first. When you name evals, give the same names to
-  `send_reply`. See
+- **`evals`:** Optional, in `parse_eval_values`. The names of the evals that your question
+  asks, for example `parse_eval_values(reply, ["human-satisfaction"])`. Without names, the AI
+  model reads the reply for each eval of core. See
   [Available human evals](../README.md#available-human-evals-the-question-of-each-eval).
 - **`session_id`:** One ID for each run, for example the number of the pull request, the ID
   of the chat or the key of the Jira ticket.
-- **`skill_name`:** Optional, in `send_reply` and `send_rating`. The part of your agent that
-  ran, for example `security-review`. The dashboards show the rating as a skill rating.
+- **`skill_name`:** Optional, in `post_eval` and `post_trajectory`. The part of your agent
+  that ran, for example `security-review`. The dashboards show the rating as a skill rating.
+- **`request_id`:** `post_eval` returns the request ID of the rating. Give the request ID to
+  `post_trajectory`, so core pairs the conversation with the rating.
+- **Your own buttons:** If your agent asks with its own buttons or form, do not call
+  `parse_eval_values`. Call `post_eval` with the value of each button.
 - **Labels:** core labels each rating and each conversation with the label groups in
   `core/config.yaml`. The label groups that RateXp ships describe coding work. For your own
   agent, the admin of your core can define other label groups. See
@@ -89,13 +89,13 @@ own address into the file, so the file sends the ratings to that core:
 **Python:**
 
 ```bash
-curl -fsSL https://ratexp-core.azurewebsites.net/sdk/python/ratexp.py -o ratexp.py
+curl -fsSL https://ratexp-core.azurewebsites.net/get-python-sdk -o ratexp.py
 ```
 
 **TypeScript:**
 
 ```bash
-curl -fsSL https://ratexp-core.azurewebsites.net/sdk/typescript/ratexp.ts -o ratexp.ts
+curl -fsSL https://ratexp-core.azurewebsites.net/get-typescript-sdk -o ratexp.ts
 ```
 
 - **Your own core:** If you run your own core, replace
@@ -106,42 +106,44 @@ curl -fsSL https://ratexp-core.azurewebsites.net/sdk/typescript/ratexp.ts -o rat
 
 ## The reply: any of the evals, in the person's own words
 
-This section shows what the person reads, and which eval values core stores for each reply.
+This section shows how to write the question, and which eval values core finds in each
+reply.
 
-The person reads the text of `rating_question`, for example:
+Your agent writes the question. `get_evals` gives the question and the two labels of each
+eval. For example, your agent posts this question:
 
 ```text
-How did this go? Answer any of these:
-- Overall, are you satisfied and did it meet your expectations? True / False
-- Did the agent actually solve what I wanted? True / False
-Say store if I may share what I saw and did, and add any comment.
+Overall, are you satisfied and did it meet your expectations? True / False
+Did the agent actually solve what I wanted? True / False
 ```
 
-The person answers in their own words, in any language. core asks the AI model to read each
-reply:
+The person answers in their own words, in any language. `parse_eval_values` asks the AI model
+of core to read the reply:
 
-| Reply of the person | Eval values | Messages stored |
-|---|---|---|
-| `satisfied yes, store, great review` | Satisfied: True | Yes |
-| `satisfied yes, solved no, it missed the null check` | Satisfied: True, solved: False | No |
-| `ja, alles gelöst, darfst du speichern` | Solved: True | Yes |
-| `what about the tests?` | None | No |
+| Reply of the person | Eval values |
+|---|---|
+| `satisfied yes, great review` | Satisfied: True |
+| `satisfied yes, solved no, it missed the null check` | Satisfied: True, solved: False |
+| `ja, alles gelöst` | Solved: True |
+| `what about the tests?` | None |
 
-core handles each reply this way:
+Use the eval values this way:
 
-- **Comment:** Each rating stores the whole reply as its comment.
-- **Consent:** The SDK sends the messages only when the reply clearly allows it. Without
+- **Nothing stored:** `parse_eval_values` only reads the reply. To store a rating, call
+  `post_eval` for each eval value.
+- **Comment:** Give the whole reply as the `comment` of each rating. The dashboards show the
+  comment with the rating.
+- **Consent:** Your agent asks the person for consent to store the conversation, for example
+  with a checkbox. Call `post_trajectory` only with the consent of the person. Without
   consent, the messages never leave your agent.
-- **Cost:** Each reply costs one call to the AI model. The AI model reads the reply and finds
-  the eval values and the consent.
+- **Cost:** Each `parse_eval_values` costs one call to the AI model.
 
-The admin of core can change the words of the question and the prompt of the AI model, for
-example to ask in another language. See `sdk` in
+The admin of core can change the prompt of the AI model. See `sdk` in
 [Config](../core/README.md#config-every-key-in-configyaml).
 
 ## The messages: the shapes core reads
 
-This section shows what to give as `messages` to `send_reply` and `send_rating`.
+This section shows what to give as `messages` to `post_trajectory`.
 
 Give the message list that your agent already sends to its model. core reads two shapes:
 

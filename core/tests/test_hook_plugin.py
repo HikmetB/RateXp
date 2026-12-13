@@ -3,7 +3,7 @@ plugins/cursor/ratexp-cursor.sh do as the RateXp plugins' hooks, and for the two
 plugins' manifests and skills.
 
 The hooks send to the hosted core unless RATEXP_URL says otherwise, ask core at
-/hook-settings for the turns, the default eval and the evals, keep that answer for
+/get-core-settings for the turns, the default eval and the evals, keep that answer for
 when core is out of reach, and show how to update when core names a newer plugin
 version. The Cursor hook also makes sure ~/.cursor/hooks.json has a stop hook.
 
@@ -43,7 +43,7 @@ CANNOT_ASK = {
 
 
 def core_answer(**fields):
-    """What core's /hook-settings returns in these tests."""
+    """What core's /get-core-settings returns in these tests."""
     return settings_answer(evals=SETTINGS_EVALS, **fields)
 
 
@@ -72,7 +72,7 @@ class PluginHook(SessionHook):
         return json.loads(out) if out else None
 
     def settings_calls(self):
-        return [c for c in self.calls() if c["endpoint"] == "hook-settings"]
+        return [c for c in self.calls() if c["endpoint"] == "get-core-settings"]
 
 
 @pytest.fixture
@@ -87,12 +87,12 @@ def p(tmp_path):
 
 def test_session_start_asks_core_for_the_settings(p):
     assert p.session_start() == ""
-    assert [c["url"] for c in p.settings_calls()] == [f"{LOCAL_URL}/hook-settings"]
+    assert [c["url"] for c in p.settings_calls()] == [f"{LOCAL_URL}/get-core-settings"]
 
 
 def test_without_ratexp_url_the_plugin_talks_to_the_hosted_core(p):
     p.session_start(env={"RATEXP_URL": None})
-    assert [c["url"] for c in p.settings_calls()] == [f"{HOSTED_URL}/hook-settings"]
+    assert [c["url"] for c in p.settings_calls()] == [f"{HOSTED_URL}/get-core-settings"]
     picker = p.ask(env={"RATEXP_URL": None})
     assert HOSTED_URL in json.dumps(picker), "consent names the hosted core"
 
@@ -153,7 +153,7 @@ def test_a_core_that_stays_out_of_reach_is_asked_once_more_per_session(p):
     p.answer_settings(None)
     p.session_start()
     assert [p.turn(f"TURN-{i}") for i in range(3)] == [None, None, None]
-    assert p.endpoints() == ["hook-settings", "hook-settings"]
+    assert p.endpoints() == ["get-core-settings", "get-core-settings"]
 
 
 def test_cursor_running_the_claude_code_plugin_is_ignored(p):
@@ -234,7 +234,7 @@ class CursorPluginHook(CursorHook):
         return super().env(**values)
 
     def settings_calls(self):
-        return [c for c in self.calls(settings=True) if c["endpoint"] == "hook-settings"]
+        return [c for c in self.calls(settings=True) if c["endpoint"] == "get-core-settings"]
 
 
 @pytest.fixture
@@ -244,7 +244,7 @@ def cp(tmp_path):
 
 def test_cursor_session_start_asks_core_for_the_settings(cp):
     assert json.loads(cp.session_start()) == {}
-    assert [c["url"] for c in cp.settings_calls()] == [f"{LOCAL_URL}/hook-settings"]
+    assert [c["url"] for c in cp.settings_calls()] == [f"{LOCAL_URL}/get-core-settings"]
     assert cp.settings_kept().is_file(), "the answer is kept"
     assert not (cp.home / ".cursor" / "commands").exists(), "the plugin's skill is the command"
 
@@ -254,7 +254,7 @@ def test_cursor_without_ratexp_url_the_plugin_talks_to_the_hosted_core(cp):
     cp.request()
     _, rc = cp.ask(env={"RATEXP_URL": None})
     assert rc == 0
-    assert [c["url"] for c in cp.settings_calls()] == [f"{HOSTED_URL}/hook-settings"]
+    assert [c["url"] for c in cp.settings_calls()] == [f"{HOSTED_URL}/get-core-settings"]
 
 
 def test_cursor_ask_offers_an_eval_that_only_core_sent(cp):
@@ -411,7 +411,7 @@ def read_json(path):
 
 
 def test_both_plugin_manifests_carry_the_same_version():
-    """core names one newest version at /hook-settings, for both agents."""
+    """core names one newest version at /get-core-settings, for both agents."""
     claude = read_json(CLAUDE_PLUGIN / ".claude-plugin/plugin.json")["version"]
     assert read_json(CURSOR_PLUGIN / ".cursor-plugin/plugin.json")["version"] == claude
 

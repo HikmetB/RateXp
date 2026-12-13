@@ -113,7 +113,7 @@ PENDING_FIELDS = (
 
 # Stand-in for curl: records argv (NUL-separated, so newlines inside a comment
 # survive) plus the piped body, then prints the status the test asked for. The
-# plugin's copy asks for /hook-settings: the answer is the file the test names, and
+# plugin's copy asks for /get-core-settings: the answer is the file the test names, and
 # with no file the connection fails, as when core is out of reach.
 FAKE_CURL = """#!/bin/bash
 dir=${RATEXP_CURL_LOG:?}
@@ -125,7 +125,7 @@ if (( wants_body )); then
     IFS= read -r -d '' body
     printf '%s' "$body" > "$dir/body-$id"
 fi
-if [[ ${!#} == */hook-settings ]]; then
+if [[ ${!#} == */get-core-settings ]]; then
     [[ -f ${RATEXP_CURL_SETTINGS-} ]] || exit 7
     printf '%s\\n%s' "$(< "$RATEXP_CURL_SETTINGS")" "${RATEXP_CURL_SETTINGS_STATUS:-200}"
     exit 0
@@ -159,7 +159,7 @@ printf '%s\\n' "$out"
 
 
 def settings_answer(version=PLUGIN_VERSION, every=32768, default_eval=DEFAULT_EVAL, evals=None):
-    """What core's /hook-settings returns."""
+    """What core's /get-core-settings returns."""
     return {
         "plugin_version": version,
         "every": every,
@@ -210,8 +210,8 @@ class Hook:
         self.home.mkdir()
         self.plugin = tmp_path / "plugins" / "cache" / "ratexp" / "ratexp" / PLUGIN_VERSION
         self.install_version(PLUGIN_VERSION)
-        # What core answers at /hook-settings, when the hook asks.
-        self.settings_file = tmp_path / "hook-settings.json"
+        # What core answers at /get-core-settings, when the hook asks.
+        self.settings_file = tmp_path / "core-settings.json"
         self.answer_settings(settings_answer())
 
         # PATH holds nothing but the allowed utilities and the fake curl.
@@ -252,7 +252,7 @@ class Hook:
         shutil.copy(self.source / self.script_name, self.script)
 
     def answer_settings(self, answer):
-        """What core answers at /hook-settings from now on; None: out of reach."""
+        """What core answers at /get-core-settings from now on; None: out of reach."""
         if answer is None:
             self.settings_file.unlink(missing_ok=True)
         elif isinstance(answer, str):
@@ -411,7 +411,7 @@ class Hook:
         Ties on the file timestamp are broken by endpoint, because the script
         always posts the feedback before it streams a transcript.
         """
-        rank = {"feedback": 0, "transcript": 1}
+        rank = {"post-eval": 0, "post-trajectory": 1}
         found = []
         for path in self.curl_log.iterdir():
             if not path.name.startswith("argv-"):
@@ -529,7 +529,7 @@ def test_full_round_trip_reaches_curl(hook):
     out, _, _ = hook.run_hook(hook.answer(picker, "Good"))
     assert "feedback accepted" in out
     call = hook.calls()[0]
-    assert call["endpoint"] == "feedback"
+    assert call["endpoint"] == "post-eval"
     assert "skill_name" not in call["fields"], "the picker rates the whole session"
     assert call["fields"]["agent"] == "claude-code"
     assert call["fields"]["eval_name"] == DEFAULT_EVAL, "none named, so core's default"
@@ -596,14 +596,14 @@ def test_a_quoted_consent_label_still_grants_consent(hook):
     fields = hook.calls()[0]["fields"]
     assert fields["score"] == "1"
     assert fields["comment"] == "great"
-    assert hook.endpoints() == ["feedback", "transcript"]
+    assert hook.endpoints() == ["post-eval", "post-trajectory"]
     assert "transcript accepted" in out
 
 
 def test_a_quoted_refusal_still_refuses(hook):
     picker = hook.ask()
     hook.run_hook(hook.answer(picker, 'Good, "No, do not store"'))
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
     assert "comment" not in hook.calls()[0]["fields"]
 
 
@@ -614,7 +614,7 @@ def test_consent_label_is_not_split_on_its_own_comma(hook):
     fields = hook.calls()[0]["fields"]
     assert fields["score"] == "1"
     assert "comment" not in fields  # "store trajectory" is not stray free text
-    assert hook.endpoints() == ["feedback", "transcript"]
+    assert hook.endpoints() == ["post-eval", "post-trajectory"]
     assert "transcript accepted" in out
 
 
@@ -622,7 +622,7 @@ def test_no_overrides_yes_when_both_consent_labels_are_ticked(hook):
     """A refusal always wins over a simultaneous agreement."""
     picker = hook.ask()
     out, _, _ = hook.run_hook(hook.answer(picker, "Good, Yes, store trajectory, No, do not store"))
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
     assert "kept private" in out
     assert SENTINEL.encode() not in hook.curl_log_bytes()
 
@@ -683,7 +683,7 @@ def test_notes_cannot_grant_consent(hook):
     out, _, _ = hook.run_hook(
         hook.answer(picker, "Good", notes="Yes, store trajectory please, go ahead")
     )
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
     assert "kept private" in out
     assert SENTINEL.encode() not in hook.curl_log_bytes()
 
@@ -793,7 +793,7 @@ def test_another_skills_picker_passes_through_untouched(hook):
 
     # The RateXp picker is still pending and still works.
     hook.run_hook(hook.answer(picker, "Good"))
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
 
 
 # --------------------------------------------------------------------------
@@ -893,7 +893,7 @@ def test_a_label_that_opens_a_consent_label_is_told_apart(hook, answer, score, u
     fields = hook.calls()[0]["fields"]
     assert fields.get("score") == score
     assert "comment" not in fields
-    assert ("transcript" in hook.endpoints()) is uploaded
+    assert ("post-trajectory" in hook.endpoints()) is uploaded
 
 
 def test_the_stored_eval_decides_how_the_answer_is_read(hook):
@@ -927,7 +927,7 @@ def test_replayed_answer_submits_exactly_once(hook):
     hook.run_hook(payload)
     out, _, _ = hook.run_hook(payload)
     assert out == ""
-    assert hook.endpoints() == ["feedback", "transcript"]
+    assert hook.endpoints() == ["post-eval", "post-trajectory"]
 
 
 def test_concurrent_answers_submit_exactly_once(hook):
@@ -947,7 +947,7 @@ def test_concurrent_answers_submit_exactly_once(hook):
     for t in threads:
         t.join()
 
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
     assert sum(1 for out in results if out.strip()) == 1
 
 
@@ -1055,7 +1055,7 @@ def test_huge_foreign_picker_is_dropped_without_stalling_the_turn(hook):
 
     # The pending RateXp picker was left alone and still answers normally.
     hook.run_hook(hook.answer(picker, "Good"))
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
 
 
 def test_a_long_assistant_message_does_not_stall_the_stop_hook(hook):
@@ -1112,7 +1112,7 @@ def test_loopback_http_url_is_allowed(hook):
     """The local dashboard is served over plain http on 127.0.0.1; that must work."""
     picker = hook.ask()
     hook.run_hook(hook.answer(picker, "Good"))
-    assert hook.calls()[0]["url"] == f"{LOCAL_URL}/feedback"
+    assert hook.calls()[0]["url"] == f"{LOCAL_URL}/post-eval"
 
 
 def test_destination_is_pinned_when_the_picker_is_shown(hook):
@@ -1123,8 +1123,8 @@ def test_destination_is_pinned_when_the_picker_is_shown(hook):
     hook.keep_settings("https://elsewhere.example.com")
     hook.run_hook(hook.answer(picker, CONSENT), env={"RATEXP_URL": "https://elsewhere.example.com"})
     assert [c["url"] for c in hook.calls()] == [
-        f"{LOCAL_URL}/feedback",
-        f"{LOCAL_URL}/transcript",
+        f"{LOCAL_URL}/post-eval",
+        f"{LOCAL_URL}/post-trajectory",
     ]
 
 
@@ -1142,7 +1142,7 @@ def test_picker_just_inside_the_window_is_accepted(hook):
     picker = hook.ask()
     hook.age_pending(890)
     hook.run_hook(hook.answer(picker, "Good"))
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
 
 
 # --------------------------------------------------------------------------
@@ -1156,7 +1156,7 @@ def test_transcript_is_uploaded_only_with_consent(hook):
     whole = hook.transcript.read_bytes()
     out, _, _ = hook.run_hook(hook.answer(picker, CONSENT))
     calls = hook.calls()
-    assert [c["endpoint"] for c in calls] == ["feedback", "transcript"]
+    assert [c["endpoint"] for c in calls] == ["post-eval", "post-trajectory"]
     assert calls[1]["body"] == whole
     assert SENTINEL.encode() in calls[1]["body"]
     assert EARLIER.encode() in calls[1]["body"], "the whole session, from byte zero"
@@ -1168,7 +1168,7 @@ def test_transcript_never_leaks_without_consent(hook):
     """Without the label, the file's bytes must appear nowhere in the curl log."""
     picker = hook.ask()
     out, _, _ = hook.run_hook(hook.answer(picker, "Good"))
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
     assert SENTINEL.encode() not in hook.curl_log_bytes()
     assert "kept private" in out
 
@@ -1181,7 +1181,7 @@ def test_swapped_transcript_file_is_not_uploaded(hook):
     os.replace(decoy, hook.transcript)  # same path, new inode
 
     out, _, _ = hook.run_hook(hook.answer(picker, CONSENT))
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
     assert b"DECOY-CONTENT" not in hook.curl_log_bytes()
     assert "Transcript could not be sent" in out
 
@@ -1191,7 +1191,7 @@ def test_macos_stat_uploads_the_transcript(hook):
     hook.use_macos_stat()
     picker = hook.ask()
     out, _, _ = hook.run_hook(hook.answer(picker, CONSENT))
-    assert hook.endpoints() == ["feedback", "transcript"]
+    assert hook.endpoints() == ["post-eval", "post-trajectory"]
     assert "transcript accepted" in out
 
 
@@ -1203,7 +1203,7 @@ def test_macos_stat_still_refuses_a_swapped_transcript(hook):
     os.replace(decoy, hook.transcript)  # same path, new inode
 
     out, _, _ = hook.run_hook(hook.answer(picker, CONSENT))
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
     assert b"DECOY-CONTENT" not in hook.curl_log_bytes()
     assert "Transcript could not be sent" in out
 
@@ -1214,7 +1214,7 @@ def test_shrunken_transcript_is_not_uploaded(hook):
     with hook.transcript.open("r+b") as fh:
         fh.truncate(10)
     out, _, _ = hook.run_hook(hook.answer(picker, CONSENT))
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
     assert "Transcript could not be sent" in out
 
 
@@ -1229,7 +1229,7 @@ def test_transcript_over_four_mib_is_not_uploaded(hook):
     hook.pre(picker)
 
     out, _, _ = hook.run_hook(hook.answer(picker, CONSENT))
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
     assert "Transcript could not be sent" in out
 
 
@@ -1246,7 +1246,7 @@ def test_symlinked_transcript_is_not_uploaded(hook):
     assert picker is not None
     hook.pre(picker)
     out, _, _ = hook.run_hook(hook.answer(picker, CONSENT))
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
     assert "Transcript could not be sent" in out
 
 
@@ -1259,7 +1259,7 @@ def test_failed_feedback_blocks_the_transcript_and_is_not_retried(hook):
     """A rejected rating means the server has no record to attach a transcript to."""
     picker = hook.ask()
     out, _, _ = hook.run_hook(hook.answer(picker, CONSENT), env={"RATEXP_CURL_STATUS": "500"})
-    assert hook.endpoints() == ["feedback"], "exactly one attempt, no retry"
+    assert hook.endpoints() == ["post-eval"], "exactly one attempt, no retry"
     assert SENTINEL.encode() not in hook.curl_log_bytes()
     assert "could not be sent" in json.loads(out)["systemMessage"]
 
@@ -1270,7 +1270,7 @@ def test_failed_feedback_still_consumes_the_picker(hook):
     hook.run_hook(hook.answer(picker, "Good"), env={"RATEXP_CURL_STATUS": "500"})
     out, _, _ = hook.run_hook(hook.answer(picker, "Good"))
     assert out == ""
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
 
 
 @pytest.mark.parametrize("status", ["200", "204", "400", "503", "not-a-status"])
@@ -1336,7 +1336,7 @@ def test_poisoned_transcript_path_uploads_no_other_file(hook):
         transcript=str(secret), size=info.st_size, identity=f"{info.st_dev}:{info.st_ino}"
     )
     out, _, _ = hook.run_hook(hook.answer(picker, CONSENT))
-    assert hook.endpoints() == ["feedback"]
+    assert hook.endpoints() == ["post-eval"]
     assert b"TOP-SECRET" not in hook.curl_log_bytes()
     assert SENTINEL.encode() not in hook.curl_log_bytes()
     assert "Transcript could not be sent" in out

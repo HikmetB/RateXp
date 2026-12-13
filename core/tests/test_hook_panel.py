@@ -72,7 +72,7 @@ class PanelHook(SessionHook):
             )
 
     def bodies(self):
-        return [c["body"] for c in self.calls() if c["endpoint"] == "transcript"]
+        return [c["body"] for c in self.calls() if c["endpoint"] == "post-trajectory"]
 
 
 @pytest.fixture
@@ -107,7 +107,7 @@ def test_the_panel_shows_every_eval_core_sent(h):
 def test_the_panel_asks_core_when_nothing_was_kept(h):
     h.settings_kept().unlink()
     assert [e["name"] for e in h.panel()["evals"]] == list(EVALS)
-    assert [c["endpoint"] for c in h.calls()] == ["hook-settings"]
+    assert [c["endpoint"] for c in h.calls()] == ["get-core-settings"]
 
 
 def test_the_panel_says_so_when_no_survey_can_be_loaded(h):
@@ -177,7 +177,7 @@ def test_a_repeated_stop_is_one_turn_for_the_panel_too(h):
 def test_the_session_is_rated_from_byte_zero(h):
     h.append(type="assistant", text=SENTINEL)
     out = h.send([("", DEFAULT_EVAL, "good", "nice work")])
-    assert h.endpoints() == ["feedback", "transcript"]
+    assert h.endpoints() == ["post-eval", "post-trajectory"]
     fields = h.calls()[0]["fields"]
     assert fields["agent"] == "claude-code"
     assert fields["session_id"] == h.session
@@ -243,7 +243,7 @@ def test_each_eval_of_each_target_is_a_rating_of_its_own(h):
             (SKILL, "code-quality", "bad", ""),
         ]
     )
-    feedback = [c["fields"] for c in h.calls() if c["endpoint"] == "feedback"]
+    feedback = [c["fields"] for c in h.calls() if c["endpoint"] == "post-eval"]
     assert [(f.get("skill_name"), f["eval_name"], f["score"]) for f in feedback] == [
         (None, DEFAULT_EVAL, "1"),
         (None, "code-quality", "2"),
@@ -261,7 +261,7 @@ def test_each_eval_of_each_target_is_a_rating_of_its_own(h):
 def test_without_consent_nothing_of_the_session_travels(h):
     h.append(type="assistant", text=SENTINEL)
     out = h.send([SESSION_GOOD, ("", "code-quality", "good", "")], store="no")
-    assert h.endpoints() == ["feedback", "feedback"]
+    assert h.endpoints() == ["post-eval", "post-eval"]
     assert SENTINEL.encode() not in h.curl_log_bytes()
     assert (
         out == f"RateXp: feedback accepted by {LOCAL_URL} for 2 ratings. Transcripts kept private."
@@ -336,11 +336,11 @@ def test_a_transcript_over_four_mib_is_not_uploaded(h):
     with h.transcript.open("ab") as fh:
         fh.write(b"x" * (4 * 1024 * 1024 + 1))
     out = h.send([SESSION_GOOD])
-    assert h.endpoints() == ["feedback"]
+    assert h.endpoints() == ["post-eval"]
     assert out == f"RateXp: feedback accepted by {LOCAL_URL}. Transcript could not be sent."
 
 
 def test_failed_feedback_sends_no_transcript(h):
     out = h.send([SESSION_GOOD], env={"RATEXP_CURL_STATUS": "500"})
-    assert h.endpoints() == ["feedback"], "exactly one attempt, no retry"
+    assert h.endpoints() == ["post-eval"], "exactly one attempt, no retry"
     assert out == f"RateXp: feedback could not be sent to {LOCAL_URL}."

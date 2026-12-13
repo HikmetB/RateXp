@@ -26,16 +26,17 @@ also serves the same file for download. The docs page for the users of the SDK i
 2. **The core address:** The SDK talks to the address given to the constructor, else to the
    `RATEXP_URL` environment variable, else to the address in the file. The file holds the
    hosted core's address as the literal `"https://ratexp-core.azurewebsites.net"` (with the
-   double quotes) one time. core serves the file at `/sdk/<language>/<file>` and puts its
-   own address in place of the literal (see `_serve_sdk_file` in `api/serve_http.py`).
-3. **Names:** The class is `RateXp`. The calls are `evals`, `rating_question`, `send_reply`
-   and `send_rating`, in the naming style of the language (`ratingQuestion` in TypeScript).
-   The arguments in `sdk_cases.json` use the Python names; each test runner maps them
-   to the names of its language.
-4. **One request ID for each rating:** `send_reply` makes a new random `request_id` for its
-   `/reply`; core gives each rating it stores its own `request_id` and answers with them.
-   `send_rating` makes a new random `request_id` for each rating. The transcript request of
-   a rating carries the `request_id` of that rating, so core can drop a repeated request.
+   double quotes) one time. core serves the file at `/get-<language>-sdk` and puts its own
+   address in place of the literal (see `_serve_sdk_file` in `api/serve_http.py`).
+3. **Names:** The class is `RateXp`. The calls are `get_evals`, `parse_eval_values`,
+   `post_eval` and `post_trajectory`, in the naming style of the language (`parseEvalValues`
+   in TypeScript). Each call has the name of its core endpoint. The arguments in
+   `sdk_cases.json` use the Python names; each test runner maps them to the names of its
+   language.
+4. **One request ID for each rating:** `post_eval` makes a new random `request_id` for each
+   rating and returns the `request_id`. `post_trajectory` sends the `request_id` that it gets,
+   so core pairs the conversation with its rating and can drop a repeated request.
+   `parse_eval_values` sends no `request_id`, because core stores nothing for it.
 5. **Errors:** Any answer from core that is not 2xx, and any failed connection, raises (or
    rejects with) a `RateXpError`. `RateXpError` carries the HTTP status, or 0 when core did
    not answer.
@@ -48,17 +49,15 @@ also serves the same file for download. The docs page for the users of the SDK i
 | Call | Returns | HTTP requests to core |
 |---|---|---|
 | `RateXp(agent, core_url=None, timeout_seconds=30)` | The client | None. |
-| `evals()` | The default eval, and each eval with its question and its two answers | `GET /evals`. |
-| `rating_question(evals=None)` | The text to post: one line for each eval, then how to share and comment | `GET /rating-question`, with `?evals=<name>&evals=<name>` when names are given. |
-| `send_reply(reply, session_id, messages=None, evals=None, skill_name=None)` | The ratings (`answers`, `store`, `comment`), or nothing when the reply answers no eval | `POST /reply`. Then one `POST /transcript` with the messages for each answered eval, only when the reply says `store` and messages were given. |
-| `send_rating(answers, session_id, comment=None, store=False, messages=None, skill_name=None)` | Nothing | One `POST /feedback` for each eval in `answers`, with `score` 1 for true and 2 for false. After each, `POST /transcript` with the messages, only when `store` is true and messages were given. |
+| `get_evals()` | The default eval, and each eval with its question and its two answers | `GET /get-evals`. |
+| `parse_eval_values(reply, evals=None)` | The eval values in the reply: each answered eval with true for its good answer and false for its bad answer. Empty when the reply answers no eval. | `POST /parse-eval-values`. core stores nothing. |
+| `post_eval(eval_name, value, session_id, comment=None, skill_name=None)` | The `request_id` of the rating | `POST /post-eval`, with `score` 1 for true and 2 for false. |
+| `post_trajectory(messages, session_id, request_id, eval_name, value, comment=None, skill_name=None)` | Nothing | `POST /post-trajectory`. |
 
-**Request bodies:** Each `POST` body is JSON with `agent`, `session_id` and `request_id`,
-plus `skill_name` only when given. `/reply` adds `reply`, and `evals` only when given.
-`/feedback` adds `eval_name`, `score` and `comment`. `/transcript` adds `eval_name`,
-`score`, `comment` and `messages`: core labels the messages with the rating. In
-`send_reply`, these come from the rating that `/reply` answered with, and the `comment` is
-the whole reply.
+**Request bodies:** Each `POST` body is JSON. `/parse-eval-values` holds `reply`, and `evals`
+only when given. `/post-eval` holds `agent`, `session_id`, `request_id`, `eval_name`, `score`
+and `comment`, plus `skill_name` only when given. `/post-trajectory` holds the same fields as
+`/post-eval`, plus `messages`: core labels the messages with the rating.
 
 ## Add a programming language
 
@@ -73,7 +72,7 @@ the whole reply.
    `<!-- quick-start:start -->` and `<!-- quick-start:end -->` lines in the README of the
    package, and add the README with the two tab labels to `TARGETS` in
    `base/copy_readme_quick_start.py`.
-4. Serve the file: add a route next to `get_python_sdk` in `api/serve_http.py`, and a `COPY`
-   line next to the other SDK files in `core/Dockerfile`.
+4. Serve the file at `/get-<language>-sdk`: add a route next to `get_python_sdk` in
+   `api/serve_http.py`, and a `COPY` line next to the other SDK files in `core/Dockerfile`.
 5. Run the new tests in `.github/workflows/ci.yml`, and add a tab for the language in
    [docs/sdk.md](../../../docs/sdk.md).

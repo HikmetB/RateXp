@@ -21,7 +21,7 @@ class SeededRun(BaseModel):
 
 
 class Rating(BaseModel):
-    """The agent's verdict on the skill or session it just finished, as core's /feedback expects it."""
+    """The agent's verdict on the skill or session it just finished, as core's /post-eval expects it."""
 
     score: int = Field(description="1 if it was good, 2 if it was bad.")
     comment: str = Field(

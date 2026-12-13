@@ -3,10 +3,10 @@
 #
 #   docker compose up --build -d
 #   open http://localhost:8001                    # dashboard
-#   http://localhost:8000/hook-settings           # the surveys the plugin's hooks ask for
+#   http://localhost:8000/get-core-settings       # the surveys the plugin's hooks ask for
 #   http://localhost:8000/guide/                  # the docs site, built from the repo's markdown
-#   http://localhost:8000/feedback                # where the plugin's hooks post ratings
-#   http://localhost:8000/transcript              # where they post consented transcripts
+#   http://localhost:8000/post-eval               # where the plugin's hooks post ratings
+#   http://localhost:8000/post-trajectory         # where they post consented trajectories
 #
 # Values default to a working local setup; to override one, put it in a root .env
 # file, which compose reads automatically.

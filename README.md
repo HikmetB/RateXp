@@ -171,8 +171,8 @@ run happened, and the users answer in their own words.
    }
    ```
 
-2. **Ask for a rating at the end of a run:** Post the question where the person is, then
-   send the reply of the person to RateXp.
+2. **Ask for a rating at the end of a run:** Post a question about each eval where the person
+   is. Then send the eval values of the reply to RateXp.
 
    <!-- tabs -->
    **Python:**
@@ -184,13 +184,25 @@ run happened, and the users answer in their own words.
    # For your own core, set the environment variable RATEXP_URL, or pass core_url.
    rx = RateXp(agent="pr-review-agent")
 
-   # At the end of the run: post the question where the person is.
-   post_comment(rx.rating_question())
+   # At the end of the run: post a question about each eval where the person is.
+   evals = rx.get_evals()["evals"]
+   post_comment("\n".join(f"{e['question']} {e['good_label']} / {e['bad_label']}" for e in evals))
 
-   # When the person replies:
-   rating = rx.send_reply(reply_text, session_id="pr-42", messages=messages)
-   if rating is None:
+   # When the person replies: store the value of each eval that the reply answers.
+   values = rx.parse_eval_values(reply_text)
+   if not values:
        ...  # The reply answers no eval: handle the reply as usual.
+   for eval_name, value in values.items():
+       request_id = rx.post_eval(eval_name, value, session_id="pr-42", comment=reply_text)
+       if person_allows_sharing:  # Store the conversation only with the consent of the person.
+           rx.post_trajectory(
+               messages,
+               session_id="pr-42",
+               request_id=request_id,
+               eval_name=eval_name,
+               value=value,
+               comment=reply_text,
+           )
    ```
 
    **TypeScript:**
@@ -202,13 +214,21 @@ run happened, and the users answer in their own words.
    // For your own core, set the environment variable RATEXP_URL, or pass coreUrl.
    const rx = new RateXp({ agent: "pr-review-agent" });
 
-   // At the end of the run: post the question where the person is.
-   await postComment(await rx.ratingQuestion());
+   // At the end of the run: post a question about each eval where the person is.
+   const { evals } = await rx.getEvals();
+   await postComment(evals.map((e) => `${e.question} ${e.good_label} / ${e.bad_label}`).join("\n"));
 
-   // When the person replies:
-   const rating = await rx.sendReply(replyText, { sessionId: "pr-42", messages });
-   if (rating === null) {
+   // When the person replies: store the value of each eval that the reply answers.
+   const values = await rx.parseEvalValues(replyText);
+   if (Object.keys(values).length === 0) {
      // The reply answers no eval: handle the reply as usual.
+   }
+   for (const [evalName, value] of Object.entries(values)) {
+     const requestId = await rx.postEval(evalName, value, { sessionId: "pr-42", comment: replyText });
+     if (personAllowsSharing) {
+       // Store the conversation only with the consent of the person.
+       await rx.postTrajectory(messages, { sessionId: "pr-42", requestId, evalName, value, comment: replyText });
+     }
    }
    ```
 <!-- shared:end sdk-quick-start -->
@@ -298,10 +318,10 @@ You can easily add a new human eval or change an eval. See
   5. core writes the result to each destination that is on. See
      [Write adapters](#feature-write-adapters).
 
-- **Endpoints:** The hook script sends data only to the `/feedback` and `/transcript` endpoints
-  of core. The hook script does not know which destinations core writes to.
+- **Endpoints:** The hook script sends data only to the `/post-eval` and `/post-trajectory`
+  endpoints of core. The hook script does not know which destinations core writes to.
 - **Settings from core:** At the start of each session, the hook script reads the evals, the
-  default eval, the number of turns and the newest plugin version from `/hook-settings`.
+  default eval, the number of turns and the newest plugin version from `/get-core-settings`.
 - **Skill or session:** core does the same steps for a skill rating and for a session rating.
   Only the part of the conversation is different: the skill run, or the whole session.
 
@@ -316,14 +336,14 @@ sequenceDiagram
     A->>H: Install the RateXp plugin
 
     Note over H,C: At the start of each session
-    H->>C: GET /hook-settings
+    H->>C: GET /get-core-settings
     C-->>H: The evals, the default eval, the number of turns and the newest plugin version
 
     Note over H,D: On /ratexp:rate and every 5th turn, for each rated eval
-    H->>C: POST /feedback (eval, rating, optional comment)
+    H->>C: POST /post-eval (eval, rating, optional comment)
     C->>C: Add the labels from the masked comment
     opt The user gives consent
-        H->>C: POST /transcript (the skill run, or the session up to now)
+        H->>C: POST /post-trajectory (the skill run, or the session up to now)
         C->>C: Build the conversation again, mask the personal data, add the labels from the comment and the conversation
     end
     C->>D: Write to each destination that is on

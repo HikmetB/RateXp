@@ -21,12 +21,12 @@ def submitted(monkeypatch):
     sent = []
     monkeypatch.setattr(
         seed_module,
-        "post_feedback",
+        "post_eval",
         lambda run, rating: sent.append(("feedback", run, rating)) is None,
     )
     monkeypatch.setattr(
         seed_module,
-        "post_transcript",
+        "post_trajectory",
         lambda run, messages, rating: sent.append(("transcript", run, rating)) is None,
     )
     return sent

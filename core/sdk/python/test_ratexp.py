@@ -6,7 +6,6 @@ Each case talks to a fake core on a local port, so the SDK's real HTTP code runs
 
 from __future__ import annotations
 
-import dataclasses
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -51,28 +50,17 @@ def _fake_core(answers: list[dict], requests: list[dict]) -> ThreadingHTTPServer
     return server
 
 
-def _without_request_ids(requests: list[dict], core_answers: list[dict]) -> list[dict]:
-    """The requests with request_id taken out of each body, after checking it: every POST
-    carries one, each rating (a /reply or a /feedback) a new one, and each /transcript the
-    one of its rating - from core's /reply answer, or from the /feedback for its eval."""
-    rating_ids: dict[str, str] = {}
-    for answer in core_answers:
-        body = answer["body"] if isinstance(answer["body"], dict) else {}
-        rating_ids.update(body.get("request_ids") or {})
-    new_ids: list[str] = []
+def _take_out_post_eval_request_ids(requests: list[dict]) -> list[str]:
+    """Take the request_id out of each /post-eval body, after checking that each is a new
+    one; return them in order. A /post-trajectory body keeps the request_id it was given."""
+    taken = []
     for request in requests:
-        if "body" not in request:
-            continue
-        request_id = request["body"].pop("request_id", None)
-        assert isinstance(request_id, str) and request_id
-        if request["path"] == "/transcript":
-            assert request_id == rating_ids[request["body"]["eval_name"]]
-        else:
-            new_ids.append(request_id)
-            if request["path"] == "/feedback":
-                rating_ids[request["body"]["eval_name"]] = request_id
-    assert len(set(new_ids)) == len(new_ids)
-    return requests
+        if request["path"] == "/post-eval":
+            request_id = request["body"].pop("request_id", None)
+            assert isinstance(request_id, str) and request_id
+            taken.append(request_id)
+    assert len(set(taken)) == len(taken)
+    return taken
 
 
 @pytest.mark.parametrize("case", SHARED["cases"], ids=[case["name"] for case in SHARED["cases"]])
@@ -86,15 +74,18 @@ def test_shared_case(case):
             with pytest.raises(RateXpError) as error:
                 call(**case["args"])
             assert error.value.status == case["expected_error"]["status"]
+            result = None
         else:
             result = call(**case["args"])
-            if dataclasses.is_dataclass(result):
-                result = dataclasses.asdict(result)
-            assert result == case["expected_result"]
     finally:
         server.shutdown()
         server.server_close()
-    assert _without_request_ids(requests, case["core_answers"]) == case["expected_requests"]
+    request_ids = _take_out_post_eval_request_ids(requests)
+    assert requests == case["expected_requests"]
+    if case["call"] == "post_eval":
+        assert result == request_ids[0]
+    elif "expected_error" not in case:
+        assert result == case["expected_result"]
 
 
 def test_no_core_answering_raises_a_rate_xp_error_with_status_0():
@@ -102,7 +93,7 @@ def test_no_core_answering_raises_a_rate_xp_error_with_status_0():
     port = server.server_port
     server.server_close()  # nothing listens on the port now
     with pytest.raises(RateXpError) as error:
-        RateXp(agent="pr-review-agent", core_url=f"http://127.0.0.1:{port}").rating_question()
+        RateXp(agent="pr-review-agent", core_url=f"http://127.0.0.1:{port}").get_evals()
     assert error.value.status == 0
 
 

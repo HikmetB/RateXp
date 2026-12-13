@@ -1,5 +1,6 @@
-"""Serve the plugin's hook settings, the SDK files and the docs site; take feedback, rating
-replies and consented transcripts."""
+"""core's API: send the plugin its settings and every client the evals, parse a person's reply
+into eval values, store eval answers and consented trajectories, and serve the SDK files and the
+docs site."""
 
 from __future__ import annotations
 
@@ -9,13 +10,12 @@ import os
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated
 
 from api.build_trajectory import jsonl_to_atif
 from api.ingest_records import ingest_feedback, ingest_transcript
 from api.limit_request_rate import RateLimiter
-from api.record_schemas import Feedback, Reply, Transcript
-from fastapi import FastAPI, HTTPException, Query, Request, Response, status
+from api.record_schemas import Feedback, ReplyToParse, Transcript
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from load_config import (
@@ -27,11 +27,7 @@ from load_config import (
     Eval,
 )
 from modules.atif_conversion.convert_to_atif import convert_to_atif
-from modules.rating_extraction.extract_ratings import (
-    extract_ratings,
-    is_rating_extraction_on,
-    rating_question_text,
-)
+from modules.rating_extraction.extract_ratings import extract_ratings, is_rating_extraction_on
 from modules.redaction.redact_trajectory import warm_up_redaction
 from modules.write.dispatch_to_adapters import WriteError, close_adapters, prepare_adapters
 from pydantic import ValidationError
@@ -147,8 +143,8 @@ def healthz() -> dict[str, str]:
     return {"status": "ok"}
 
 
-@app.get("/hook-settings")
-def get_hook_settings() -> dict:
+@app.get("/get-core-settings")
+def get_core_settings() -> dict:
     """What the plugin's hooks ask for at session start: the evals, the default eval,
     how many turns pass between surveys, and the newest plugin version."""
     return {
@@ -163,10 +159,10 @@ def _evals_as_json() -> list[dict]:
     return [{"name": name, **survey._asdict()} for name, survey in EVALS.items()]
 
 
-@app.get("/evals")
+@app.get("/get-evals")
 def get_evals() -> dict:
-    """The evals this core asks, for the SDK: the default eval, and each eval's question
-    and its two answers with what they mean."""
+    """The evals this core asks: the default eval, and each eval's question and its two
+    answers with what they mean."""
     return {"default_eval": DEFAULT_SURVEY_EVAL, "evals": _evals_as_json()}
 
 
@@ -175,21 +171,21 @@ def _serve_sdk_file(path: Path) -> str:
     return path.read_text(encoding="utf-8").replace(SDK_CORE_URL_LITERAL, json.dumps(PUBLIC_URL))
 
 
-@app.get("/sdk/python/ratexp.py", response_class=PlainTextResponse)
+@app.get("/get-python-sdk", response_class=PlainTextResponse)
 def get_python_sdk() -> str:
     """The Python SDK: your own agent asks for a rating where the run happened."""
     return _serve_sdk_file(SDK_PY)
 
 
-@app.get("/sdk/typescript/ratexp.ts", response_class=PlainTextResponse)
+@app.get("/get-typescript-sdk", response_class=PlainTextResponse)
 def get_typescript_sdk() -> str:
     """The TypeScript SDK: your own agent asks for a rating where the run happened."""
     return _serve_sdk_file(SDK_TS)
 
 
 def _offered_evals(names: list[str] | None) -> dict[str, Eval]:
-    """The evals a rating question offers: the named ones, or every eval with the default
-    first; 422 for a name not in evals/."""
+    """The evals a reply can answer: the named ones, or every eval with the default first;
+    422 for a name not in evals/."""
     if not names:
         names = [DEFAULT_SURVEY_EVAL, *(name for name in EVALS if name != DEFAULT_SURVEY_EVAL)]
     unknown = [name for name in names if name not in EVALS]
@@ -201,72 +197,39 @@ def _offered_evals(names: list[str] | None) -> dict[str, Eval]:
     return {name: EVALS[name] for name in names}
 
 
-@app.get("/rating-question")
-def get_rating_question(evals: Annotated[list[str] | None, Query()] = None) -> dict:
-    """The question for the agent to post: one line for each named eval, or for every eval,
-    then how to share and comment."""
-    offered = _offered_evals(evals)
-    return {"evals": list(offered), "text": rating_question_text(offered)}
+@app.post("/parse-eval-values")
+async def parse_eval_values(request: Request) -> dict:
+    """Read the eval values out of a person's reply in their own words: true for an eval's
+    good label, false for its bad one. Stores nothing.
 
-
-@app.post("/reply", status_code=status.HTTP_201_CREATED)
-async def post_reply(request: Request, response: Response) -> dict:
-    """Take the ratings out of a person's reply to the rating question, and store one rating
-    per answered eval.
-
-    201 with the answers, store, the comment (the whole reply, unfiltered) and the request_id
-    of each rating; 200 with a null rating when the reply answers no eval, so the agent
-    handles the reply as usual. 503 when this core cannot turn replies into ratings
-    (config.yaml sdk.enabled is off, or the AI model's endpoint is not set), 502 when the
-    model fails.
+    200 with the eval values, an empty object when the reply answers no eval. 503 when this
+    core cannot read replies (config.yaml sdk.enabled is off, or the AI model's endpoint is
+    not set), 502 when the model fails.
     """
     data = await _read_body(request)
     try:
-        reply = Reply(**data)
+        reply = ReplyToParse(**data)
     except ValidationError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, e.errors()) from e
     offered = _offered_evals(reply.evals)
     if not is_rating_extraction_on():
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
-            "this core cannot turn replies into ratings: sdk.enabled is off, or the AI model is not set up",
+            "this core cannot read replies: sdk.enabled is off, or the AI model is not set up",
         )
-    # Reading the reply and labeling each rating wait on a model; in a worker thread, so
-    # other requests go on meanwhile.
+    # Reading the reply waits on a model; in a worker thread, so other requests go on meanwhile.
     try:
-        rating = await run_in_threadpool(extract_ratings, reply.reply, offered)
+        eval_values = await run_in_threadpool(extract_ratings, reply.reply, offered)
     except Exception as e:
-        logger.warning("the AI model could not read a rating reply", exc_info=True)
+        logger.warning("the AI model could not read a reply", exc_info=True)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"could not read the reply: {e!r}") from e
-    if rating is None:
-        response.status_code = status.HTTP_200_OK
-        return {"rating": None}
-    request_ids = {
-        name: f"{reply.request_id}:{name}" if reply.request_id else None for name in rating.answers
-    }
-    for name, value in rating.answers.items():
-        record = Feedback(
-            session_id=reply.session_id,
-            skill_name=reply.skill_name,
-            agent=reply.agent,
-            eval_name=name,
-            score=1 if value else 2,
-            comment=reply.reply,
-            request_id=request_ids[name],
-        )
-        try:
-            await run_in_threadpool(ingest_feedback, record)
-        except WriteError as e:
-            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from e
-    return {
-        "rating": {"answers": rating.answers, "store": rating.store, "comment": reply.reply},
-        "request_ids": request_ids,
-    }
+    return {"eval_values": eval_values}
 
 
-@app.post("/feedback", status_code=status.HTTP_201_CREATED)
-async def post_feedback(request: Request) -> dict[str, str]:
-    """Store feedback with an optional score (1 = good, 2 = bad) and comment, labeled."""
+@app.post("/post-eval", status_code=status.HTTP_201_CREATED)
+async def post_eval(request: Request) -> dict[str, str]:
+    """Store a person's answer to one eval: an optional score (1 = good, 2 = bad) and comment,
+    labeled."""
     data = await _read_body(request)
     try:
         record = Feedback(**data)
@@ -280,11 +243,11 @@ async def post_feedback(request: Request) -> dict[str, str]:
     return {"status": "stored"}
 
 
-@app.post("/transcript", status_code=status.HTTP_201_CREATED)
-async def post_transcript(request: Request) -> dict[str, str]:
-    """Store a consented transcript supplied as raw JSONL, a message list or an ATIF object.
-    The rating's score and comment may come along: core labels the conversation with them,
-    and stores neither on the transcript."""
+@app.post("/post-trajectory", status_code=status.HTTP_201_CREATED)
+async def post_trajectory(request: Request) -> dict[str, str]:
+    """Store a consented trajectory supplied as raw JSONL, a message list or an ATIF object.
+    The eval answer's score and comment may come along: core labels the conversation with
+    them, and stores neither on the trajectory."""
     data = await _read_body(request)
     raw = data.pop("transcript", None)
     messages = data.pop("messages", None)

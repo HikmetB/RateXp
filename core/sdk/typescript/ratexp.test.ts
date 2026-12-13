@@ -23,7 +23,7 @@ interface RecordedRequest {
 }
 interface Case {
   name: string;
-  call: "evals" | "rating_question" | "send_reply" | "send_rating";
+  call: "get_evals" | "parse_eval_values" | "post_eval" | "post_trajectory";
   args: Record<string, unknown>;
   core_answers: CoreAnswer[];
   expected_requests: RecordedRequest[];
@@ -60,52 +60,42 @@ function camelCase(name: string): string {
   return name.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase());
 }
 
-/** The case's call on the TypeScript API: the first argument by position, the rest as options. */
+/** The case's call on the TypeScript API: the leading arguments by position, the rest as options. */
 function callOf(rx: RateXp, testCase: Case): Promise<unknown> {
-  const { reply, answers, ...rest } = testCase.args;
+  const { reply, evals, eval_name, value, messages, ...rest } = testCase.args;
   const options = Object.fromEntries(
     Object.entries(rest).map(([name, given]) => [camelCase(name), given]),
   );
-  if (testCase.call === "evals") {
-    return rx.evals();
+  if (testCase.call === "get_evals") {
+    return rx.getEvals();
   }
-  if (testCase.call === "rating_question") {
-    return rx.ratingQuestion(rest.evals as string[] | undefined);
+  if (testCase.call === "parse_eval_values") {
+    return rx.parseEvalValues(reply as string, evals as string[] | undefined);
   }
-  if (testCase.call === "send_reply") {
-    return rx.sendReply(reply as string, options as never);
+  if (testCase.call === "post_eval") {
+    return rx.postEval(eval_name as string, value as boolean, options as never);
   }
-  return rx.sendRating(answers as Record<string, boolean>, options as never);
+  return rx.postTrajectory(messages as unknown[], {
+    ...options,
+    evalName: eval_name,
+    value,
+  } as never);
 }
 
-/** The requests with request_id taken out of each body, after checking it: every POST
- * carries one, each rating (a /reply or a /feedback) a new one, and each /transcript the one
- * of its rating - from core's /reply answer, or from the /feedback for its eval. */
-function withoutRequestIds(requests: RecordedRequest[], coreAnswers: CoreAnswer[]): RecordedRequest[] {
-  const ratingIds: Record<string, unknown> = {};
-  for (const answer of coreAnswers) {
-    Object.assign(ratingIds, (answer.body as { request_ids?: object } | null)?.request_ids ?? {});
-  }
-  const newIds: unknown[] = [];
+/** Take the request_id out of each /post-eval body, after checking that each is a new one;
+ * return them in order. A /post-trajectory body keeps the request_id it was given. */
+function takeOutPostEvalRequestIds(requests: RecordedRequest[]): unknown[] {
+  const taken: unknown[] = [];
   for (const request of requests) {
-    if (!request.body) {
-      continue;
-    }
-    const requestId = request.body.request_id;
-    delete request.body.request_id;
-    assert.ok(typeof requestId === "string" && requestId !== "");
-    const evalName = request.body.eval_name as string;
-    if (request.path === "/transcript") {
-      assert.equal(requestId, ratingIds[evalName]);
-    } else {
-      newIds.push(requestId);
-      if (request.path === "/feedback") {
-        ratingIds[evalName] = requestId;
-      }
+    if (request.path === "/post-eval" && request.body) {
+      const requestId = request.body.request_id;
+      delete request.body.request_id;
+      assert.ok(typeof requestId === "string" && requestId !== "");
+      taken.push(requestId);
     }
   }
-  assert.equal(new Set(newIds).size, newIds.length);
-  return requests;
+  assert.equal(new Set(taken).size, taken.length);
+  return taken;
 }
 
 for (const testCase of shared.cases) {
@@ -113,6 +103,7 @@ for (const testCase of shared.cases) {
     const requests: RecordedRequest[] = [];
     const server = await fakeCore(testCase.core_answers, requests);
     const { port } = server.address() as AddressInfo;
+    let result: unknown = null;
     try {
       const rx = new RateXp({ agent: shared.agent, coreUrl: `http://127.0.0.1:${port}` });
       if (testCase.expected_error) {
@@ -122,13 +113,18 @@ for (const testCase of shared.cases) {
           return true;
         });
       } else {
-        const result = await callOf(rx, testCase);
-        assert.deepEqual(result ?? null, testCase.expected_result);
+        result = await callOf(rx, testCase);
       }
     } finally {
       server.close();
     }
-    assert.deepEqual(withoutRequestIds(requests, testCase.core_answers), testCase.expected_requests);
+    const requestIds = takeOutPostEvalRequestIds(requests);
+    assert.deepEqual(requests, testCase.expected_requests);
+    if (testCase.call === "post_eval") {
+      assert.equal(result, requestIds[0]);
+    } else if (!testCase.expected_error) {
+      assert.deepEqual(result ?? null, testCase.expected_result);
+    }
   });
 }
 
@@ -138,7 +134,7 @@ test("no core answering rejects with a RateXpError with status 0", async () => {
   const { port } = server.address() as AddressInfo;
   await new Promise((resolve) => server.close(resolve)); // nothing listens on the port now
   const rx = new RateXp({ agent: "pr-review-agent", coreUrl: `http://127.0.0.1:${port}` });
-  await assert.rejects(rx.ratingQuestion(), (error: unknown) => {
+  await assert.rejects(rx.getEvals(), (error: unknown) => {
     assert.ok(error instanceof RateXpError);
     assert.equal(error.status, 0);
     return true;

@@ -58,7 +58,7 @@ class CursorHook(Hook):
         time, as the user waits for one anyway; those calls are left out unless
         `settings` is set."""
         found = super().calls()
-        return found if settings else [c for c in found if c["endpoint"] != "hook-settings"]
+        return found if settings else [c for c in found if c["endpoint"] != "get-core-settings"]
 
     def add_skill(self, name):
         folder = self.skills / name
@@ -217,7 +217,7 @@ def test_the_chat_is_rated_from_byte_zero(c):
     c.ask()
     out, rc = c.rate("chat")
     assert rc == 0
-    assert c.endpoints() == ["feedback", "transcript"]
+    assert c.endpoints() == ["post-eval", "post-trajectory"]
     fields = c.calls()[0]["fields"]
     assert fields["agent"] == "cursor"
     assert fields["session_id"] == c.session
@@ -308,7 +308,7 @@ def test_both_rates_each_eval_for_the_chat_and_for_the_skill(c):
         "both", evals=[(DEFAULT_EVAL, "good"), ("code-quality", "bad")], comment="fine"
     )
     assert rc == 0
-    feedback = [call for call in c.calls() if call["endpoint"] == "feedback"]
+    feedback = [call for call in c.calls() if call["endpoint"] == "post-eval"]
     assert [
         (f["fields"].get("skill_name"), f["fields"]["eval_name"], f["fields"]["score"])
         for f in feedback
@@ -320,7 +320,7 @@ def test_both_rates_each_eval_for_the_chat_and_for_the_skill(c):
     ]
     assert [f["fields"].get("comment") for f in feedback] == ["fine"] * 4, "one comment for all"
     assert len({f["fields"]["request_id"] for f in feedback}) == 4, "each rating is its own"
-    bodies = [call["body"] for call in c.calls() if call["endpoint"] == "transcript"]
+    bodies = [call["body"] for call in c.calls() if call["endpoint"] == "post-trajectory"]
     assert len(bodies) == 4, "each rating carries its own conversation"
     assert all(b"LATER-WORK" in body for body in bodies[:2]), "the chat's"
     assert all(b"LATER-WORK" not in body for body in bodies[2:]), "the skill's run only"
@@ -519,7 +519,7 @@ def test_a_private_rating_sends_feedback_and_nothing_else(c):
     c.ask()
     out, rc = c.rate("chat", "private")
     assert rc == 0
-    assert c.endpoints() == ["feedback"]
+    assert c.endpoints() == ["post-eval"]
     assert SENTINEL.encode() not in c.curl_log_bytes()
     assert "kept private" in out
 
@@ -602,7 +602,7 @@ def test_answering_twice_submits_exactly_once(c):
     out, rc = c.rate("chat")
     assert rc == 1
     assert "no survey is waiting" in out
-    assert c.endpoints() == ["feedback", "transcript"], "exactly one submission"
+    assert c.endpoints() == ["post-eval", "post-trajectory"], "exactly one submission"
 
 
 def test_a_stale_survey_is_not_answerable(c):
@@ -620,7 +620,7 @@ def test_a_swapped_transcript_file_is_not_uploaded(c):
     replacement.write_bytes(c.transcript.read_bytes() + b"x" * 64)
     os.replace(replacement, c.transcript)
     out, _ = c.rate("chat")
-    assert c.endpoints() == ["feedback"]
+    assert c.endpoints() == ["post-eval"]
     assert "Transcript could not be sent" in out
 
 
@@ -630,7 +630,7 @@ def test_macos_stat_uploads_the_transcript(c):
     c.request()
     c.ask()
     out, _ = c.rate("chat")
-    assert c.endpoints() == ["feedback", "transcript"]
+    assert c.endpoints() == ["post-eval", "post-trajectory"]
     assert "transcript accepted" in out
 
 
@@ -642,7 +642,7 @@ def test_macos_stat_still_refuses_a_swapped_transcript(c):
     replacement.write_bytes(c.transcript.read_bytes() + b"x" * 64)
     os.replace(replacement, c.transcript)
     out, _ = c.rate("chat")
-    assert c.endpoints() == ["feedback"]
+    assert c.endpoints() == ["post-eval"]
     assert "Transcript could not be sent" in out
 
 
@@ -690,8 +690,8 @@ SHARED = (
     "send_ratings",
     "sent_line",
     "find_eval",
-    "fetch_hook_settings",
-    "load_hook_settings",
+    "fetch_core_settings",
+    "load_core_settings",
     "manifest_version",
     "is_newer",
 )

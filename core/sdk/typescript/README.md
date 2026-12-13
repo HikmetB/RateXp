@@ -21,8 +21,8 @@ run happened, and the users answer in their own words.
    }
    ```
 
-2. **Ask for a rating at the end of a run:** Post the question where the person is, then
-   send the reply of the person to RateXp.
+2. **Ask for a rating at the end of a run:** Post a question about each eval where the person
+   is. Then send the eval values of the reply to RateXp.
 
    ```typescript
    import { RateXp } from "@ratexp/ratexp";
@@ -31,13 +31,21 @@ run happened, and the users answer in their own words.
    // For your own core, set the environment variable RATEXP_URL, or pass coreUrl.
    const rx = new RateXp({ agent: "pr-review-agent" });
 
-   // At the end of the run: post the question where the person is.
-   await postComment(await rx.ratingQuestion());
+   // At the end of the run: post a question about each eval where the person is.
+   const { evals } = await rx.getEvals();
+   await postComment(evals.map((e) => `${e.question} ${e.good_label} / ${e.bad_label}`).join("\n"));
 
-   // When the person replies:
-   const rating = await rx.sendReply(replyText, { sessionId: "pr-42", messages });
-   if (rating === null) {
+   // When the person replies: store the value of each eval that the reply answers.
+   const values = await rx.parseEvalValues(replyText);
+   if (Object.keys(values).length === 0) {
      // The reply answers no eval: handle the reply as usual.
+   }
+   for (const [evalName, value] of Object.entries(values)) {
+     const requestId = await rx.postEval(evalName, value, { sessionId: "pr-42", comment: replyText });
+     if (personAllowsSharing) {
+       // Store the conversation only with the consent of the person.
+       await rx.postTrajectory(messages, { sessionId: "pr-42", requestId, evalName, value, comment: replyText });
+     }
    }
    ```
 <!-- quick-start:end -->

@@ -65,26 +65,17 @@ labeling:
         Tools are broken: Install, tools or commands failed.
         Other complaint: A complaint that fits no other value.
 
-# Replies to the rating question that an agent asks with the RateXp SDK (docs/sdk.md).
+# The replies that POST /parse-eval-values reads into eval values (docs/sdk.md).
 sdk:
-  enabled: true                  # false = core reads no reply: POST /reply answers 503
-  # The question at /rating-question: the first line, one line per eval ("<question> <good
-  # label> / <bad label>"), then the last line. Each value is one line of 1-300 characters.
-  question:
-    one_eval: How did this go?
-    many_evals: "How did this go? Answer any of these:"
-    last_line: Say store if I may share what I saw and did, and add any comment.
-    subject: this run            # replaces {subject} in the question of each eval
+  enabled: true                  # false = core reads no reply: POST /parse-eval-values answers 503
   # The prompt of the AI model that reads each reply. core adds one line for each eval on
-  # offer at the end. Keep the words answers, is_rating, store and "not answered": core reads
-  # the model's answer back with them. The rule for store decides when the messages are kept.
+  # offer at the end. Keep the words answers, is_rating and "not answered": core reads the
+  # model's answer back with them.
   reply_prompt: >
     A person used an AI agent and was then asked about its work. The question offered the
     evals below; the person may answer any of them, in any words and any language. Read the
     person's reply. answers holds, for each eval, the label the person picked for it, or
-    "not answered". is_rating is true only when the reply answers at least one eval. store
-    is true only when the reply clearly allows storing what the agent saw and did (for
-    example "store" or "you may save it"), and false when it says no or does not say. The
+    "not answered". is_rating is true only when the reply answers at least one eval. The
     evals:
 
 # How many of the newest ratings, and the conversations from the same time span, each write

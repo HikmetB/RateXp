@@ -36,7 +36,7 @@ core/
 
 - **Plugins:** The hook scripts are in the plugins, in `plugins/claude-code/` and
   `plugins/cursor/` at the repo root. At the start of each session, the hook scripts read the
-  evals and the number of turns from `/hook-settings`. core reads the newest plugin version
+  evals and the number of turns from `/get-core-settings`. core reads the newest plugin version
   from `plugins/claude-code/.claude-plugin/plugin.json`.
 
 ## Run locally: start core on your machine
@@ -91,10 +91,10 @@ startup with an error.
 | Key | What the key does | Env override |
 |---|---|---|
 | `schema_version` | The ATIF version that core writes on each stored transcript. | |
-| `max_body_bytes` | The largest request body that core accepts, in bytes. The limit protects `/transcript`. If a body is larger, core returns `413` and keeps nothing, not even a stub. Thus, set `max_body_bytes` higher than `max_transcript_bytes`. The hook script never sends more than 4 MiB in one request. | |
+| `max_body_bytes` | The largest request body that core accepts, in bytes. The limit protects `/post-trajectory`. If a body is larger, core returns `413` and keeps nothing, not even a stub. Thus, set `max_body_bytes` higher than `max_transcript_bytes`. The hook script never sends more than 4 MiB in one request. | |
 | `max_transcript_bytes` | The largest trajectory that core stores in full. For a larger trajectory, core stores only a stub with the metadata. Thus, a small number of very large conversations cannot make the database too large. | |
 | `rate_limit_per_minute` | The number of requests that one IP address can send in one minute. `0` switches the rate limit off. | |
-| `default_survey_every` | The number of turns between two session ratings (the N in "every Nth turn"). core sends the number to the plugin at `/hook-settings`. | `RATEXP_EVERY`, on the machine of the user |
+| `default_survey_every` | The number of turns between two session ratings (the N in "every Nth turn"). core sends the number to the plugin at `/get-core-settings`. | `RATEXP_EVERY`, on the machine of the user |
 | `default_survey_eval` | The eval that RateXp asks where Claude Code has no rating panel, on `/ratexp:rate` and every Nth turn. The value is the name of one file in [`evals/`](./evals/). | |
 | `redaction.enabled` | Switches the masks for personal data on or off. | |
 | `redaction.provider` | Selects the adapter: `presidio` (in-process, free) or `azure` (AI Language, billed for each 1,000 records). The image contains both adapters. To change the adapter, change one value and restart core. You do not have to build the image again. | `RATEXP_REDACTION_PROVIDER` |
@@ -112,12 +112,8 @@ startup with an error.
 | `labeling.groups.<group>.values` | A list of values, or a mapping of each value to a one-line description that the model reads. Each value is 1-40 characters, in the words that the dashboards show (for example `Go` or `Bug fix`). | |
 | `labeling.groups.<group>.when_good` and `labeling.groups.<group>.when_bad` | A good rating gets only a `when_good` value. A bad rating gets only a `when_bad` value. A rating without a score can get a value from both lists. The dashboards show **Top complaints** and **Top praise** for each group with `when_good` and `when_bad`, and show a `when_good` value in green and a `when_bad` value in red. | |
 | `labeling.groups.feedback_theme` | Tells what the user praises or complains about, in pairs of opposite values (for example `Process is easy` and `Process is complex`). | |
-| `sdk` | The replies to the rating question that an agent asks with the RateXp SDK. See [SDK](../docs/sdk.md#the-reply-any-of-the-evals-in-the-persons-own-words). | |
-| `sdk.enabled` | Switches the SDK replies on or off. When `enabled` is false, or the endpoint of `model` is not set, `POST /reply` answers 503. When the model fails, `POST /reply` answers 502. | |
-| `sdk.question` | The words of the question at `/rating-question`. The question is the first line, one line for each eval (the question of the eval and its two labels), then the last line. Each value is one line of 1-300 characters. core does not start when a value breaks the rule. | |
-| `sdk.question.one_eval` and `sdk.question.many_evals` | The first line when the question asks one eval, and when the question asks more than one. | |
-| `sdk.question.last_line` | Tells the person how to allow core to store the messages, and asks for a comment. Keep a clear way to say yes, for example "Say store". Without one, the model finds no consent, and core stores no messages. | |
-| `sdk.question.subject` | The words that replace `{subject}` in the question of each eval, for example "this run". | |
+| `sdk` | The replies that an agent sends with the RateXp SDK to `POST /parse-eval-values`. See [SDK](../docs/sdk.md#the-reply-any-of-the-evals-in-the-persons-own-words). | |
+| `sdk.enabled` | Switches the SDK replies on or off. When `enabled` is false, or the endpoint of `model` is not set, `POST /parse-eval-values` answers 503. When the model fails, `POST /parse-eval-values` answers 502. | |
 | `sdk.reply_prompt` | The prompt of the AI model that reads each reply. core adds one line for each eval on offer at the end of the prompt: the name, the question, and the meaning of each label. | |
 | `retention` | How many of the newest ratings a destination keeps. | |
 | `retention.keep_newest` | The number of the newest ratings that each destination keeps when the `retention` switch of the destination is on. | |
@@ -134,7 +130,7 @@ startup with an error.
 - **`default_survey_eval`, eval `question`:** The question of the eval. The plugin replaces
   `{subject}` with "this Claude Code session" in the Claude Code picker, and with "it" in the
   rating panel and the Cursor CLI survey, where one question is for the session and for the
-  skill. In the SDK rating question, core replaces `{subject}` with `sdk.question.subject`.
+  skill. In the prompt that reads an SDK reply, core replaces `{subject}` with "it".
 - **`default_survey_eval`, eval `label` and `description`:** The label (with no commas) and the
   description of the `good` answer and of the `bad` answer.
 - **`default_survey_eval`, Base file:** core puts each eval file over
@@ -146,7 +142,7 @@ startup with an error.
 - **`default_survey_eval`, New question:** A rating keeps only the name of the eval. Thus, a
   survey with a new question needs a new name.
 - **`default_survey_eval`, Hook update:** core sends the evals to the plugin at
-  `/hook-settings`. Thus, users get a new or a changed eval at the start of their next session,
+  `/get-core-settings`. Thus, users get a new or a changed eval at the start of their next session,
   with no new install.
 - **`model`, Prompts:** The prompt that reads the SDK replies is `sdk.reply_prompt`. The prompt
   of labeling is in the code: you shape what labeling reads with the label groups.
@@ -176,14 +172,12 @@ startup with an error.
 - **`labeling`, Empty labels:** Labeling never stops a save. The labels stay empty in these
   cases: labeling is off, the endpoint is not set, the masks or the model fail, the model takes
   longer than `model.timeout_seconds`, or the conversation is an oversized stub.
-- **`sdk.reply_prompt`, Words to keep:** `answers`, `is_rating`, `store` and `"not answered"`.
-  core reads the answer of the model back with these words, and does not start when one is
+- **`sdk.reply_prompt`, Words to keep:** `answers`, `is_rating` and `"not answered"`. core
+  reads the answer of the model back with these words, and does not start when one is
   missing. The prompt is at most 4,000 characters.
-- **`sdk.reply_prompt`, Consent:** The rule for `store` in the prompt decides when core keeps
-  the messages. core counts `store` only when the model answers exactly `true`.
 - **`sdk`, Other languages:** The model reads replies in any language. To ask in another
-  language, change the four values of `question`, and the questions and labels of the evals.
-  `reply_prompt` can stay in English.
+  language, change the questions and labels of the evals. `reply_prompt` can stay in
+  English.
 - **`retention`, Deletion:** The destination also keeps the conversations from the same time
   span, and deletes the older ratings and conversations permanently, one time each hour.
 - **`retention`, Who deletes:** The retention Function deletes (`retention_function/`). The web

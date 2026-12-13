@@ -43,7 +43,7 @@
 - **Local tests:** A test loads a plugin folder with `--plugin-dir`. The marketplace files
   name GitHub, so they install only what is on GitHub.
 - **Same version:** Both manifests have the same version. core reads the version from
-  `plugins/claude-code/.claude-plugin/plugin.json` and sends it at `/hook-settings`.
+  `plugins/claude-code/.claude-plugin/plugin.json` and sends it at `/get-core-settings`.
 - **Cursor users install RateXp in the Cursor CLI too:** The Cursor CLI also reads plugins
   that Claude Code installed, and shows the Claude Code skill as `/rate`. The Claude Code
   plugin has no Cursor part. Thus, in the Cursor CLI, its skill only tells the user to

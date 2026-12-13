@@ -36,7 +36,7 @@ def test_azure_core_sends_the_plugin_its_surveys(http):
 
     Without this answer the plugin's hooks ask no survey at all.
     """
-    r = http.get(f"{AZURE_CORE_URL}/hook-settings")
+    r = http.get(f"{AZURE_CORE_URL}/get-core-settings")
     assert r.status_code == 200
     body = r.json()
     assert body["default_eval"] in {e["name"] for e in body["evals"]}

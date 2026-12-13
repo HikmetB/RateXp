@@ -207,7 +207,7 @@ def hook(tmp_path, core_url, http):
         {"hook_event_name": "SessionStart", "session_id": str(uuid.uuid4()), "cwd": str(plugin)},
     )
     assert started == "", "the plugin's version is the newest, so there is no update notice"
-    settings = _get(http, f"{core_url}/hook-settings")
+    settings = _get(http, f"{core_url}/get-core-settings")
     default = next(e for e in settings["evals"] if e["name"] == settings["default_eval"])
     return script, env, default
 

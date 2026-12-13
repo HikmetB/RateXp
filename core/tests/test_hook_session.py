@@ -133,7 +133,7 @@ def test_the_upload_is_the_whole_session_not_one_turn(s):
     s.pre(picker, env=env)
     out, _, _ = s.run_hook(s.answer(picker, CONSENT), env)
 
-    assert s.endpoints() == ["feedback", "transcript"]
+    assert s.endpoints() == ["post-eval", "post-trajectory"]
     body = s.calls()[1]["body"]
     assert b"FIRST-TURN-WORK" in body, "earlier turns belong to the session too"
     assert b"SECOND-TURN-WORK" in body
@@ -146,7 +146,7 @@ def test_without_consent_nothing_of_the_session_travels(s):
     picker = s.ask(env=env)
     s.pre(picker, env=env)
     out, _, _ = s.run_hook(s.answer(picker, "Bad"), env)
-    assert s.endpoints() == ["feedback"]
+    assert s.endpoints() == ["post-eval"]
     assert SENTINEL.encode() not in s.curl_log_bytes()
     assert "kept private" in out
 
@@ -197,5 +197,5 @@ def test_a_quoted_consent_label_still_uploads_the_session(s):
     picker = s.ask()
     s.pre(picker)
     out, _, _ = s.run_hook(s.answer(picker, 'Good, "Yes, store trajectory", great'))
-    assert s.endpoints() == ["feedback", "transcript"]
+    assert s.endpoints() == ["post-eval", "post-trajectory"]
     assert s.calls()[0]["fields"]["comment"] == "great"

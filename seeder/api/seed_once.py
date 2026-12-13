@@ -24,7 +24,7 @@ from load_config import COMMENT_FOCUSES, SESSION_TASKS
 from modules.agent.load_skill_pool import load_skill_pool
 from modules.agent.open_chat_model import FRAMEWORK, model_name
 from modules.agent.run_agent_task import run_session_task, run_skill_task
-from modules.submit.post_to_core import post_feedback, post_transcript
+from modules.submit.post_to_core import post_eval, post_trajectory
 
 logger = logging.getLogger(__name__)
 
@@ -88,8 +88,8 @@ def _run_and_submit(
     return _logged(
         {
             **label,
-            "feedback_sent": rating is not None and post_feedback(run, rating),
-            "transcript_stored": post_transcript(run, messages, rating),
+            "feedback_sent": rating is not None and post_eval(run, rating),
+            "transcript_stored": post_trajectory(run, messages, rating),
         }
     )
 

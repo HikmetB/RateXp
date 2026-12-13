@@ -21,7 +21,7 @@ def test_dashboard_healthz(app_url, http):
 
 def test_core_sends_the_plugin_its_surveys(core_url, http):
     # The plugin's hooks ask for these at session start; without them no survey is asked.
-    r = http.get(f"{core_url}/hook-settings")
+    r = http.get(f"{core_url}/get-core-settings")
     assert r.status_code == 200
     body = r.json()
     assert body["every"] >= 1

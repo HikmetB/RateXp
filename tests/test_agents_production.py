@@ -286,7 +286,7 @@ def test_cursor_plugin_survey_and_rating(project, agent_cli, cursor_hooks_file):
     # The click: what the agent runs with the user's answers - this chat, stored, the
     # comment, and good on core's default eval.
     comment = ratexp_comment("cursor plugin")
-    default_eval = httpx.get(f"{CORE_URL}/hook-settings", timeout=30).json()["default_eval"]
+    default_eval = httpx.get(f"{CORE_URL}/get-core-settings", timeout=30).json()["default_eval"]
     report = ["report", "chat", "share", comment, default_eval, "good"]
     sent = run(["bash", str(script), *report], folder, env)
     assert f"accepted by {CORE_URL}" in sent.stdout, sent.stdout + sent.stderr

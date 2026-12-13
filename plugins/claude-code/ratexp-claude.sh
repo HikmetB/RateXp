@@ -16,7 +16,7 @@ set -o pipefail
 umask 077
 export LC_ALL=C
 # Ratings go to the hosted core unless RATEXP_URL names another. That core sends the
-# turns between surveys, the default eval and the evals (see fetch_hook_settings);
+# turns between surveys, the default eval and the evals (see fetch_core_settings);
 # RATEXP_EVERY overrides the turns.
 DEFAULT_URL=https://ratexp-core.azurewebsites.net
 DEFAULT_EVERY=''
@@ -29,8 +29,8 @@ EVALS=()
 # Strict JSON reader using indexed arrays (also supported by macOS Bash 3.2).
 # No eval, menu scanning, or third-party JSON runtime.
 # The reader, quote, good_url, post, file_info, open_file_info, new_request_id,
-# upload_slice, send_ratings, sent_line, find_eval, fetch_hook_settings,
-# load_hook_settings, manifest_version and is_newer are the same in
+# upload_slice, send_ratings, sent_line, find_eval, fetch_core_settings,
+# load_core_settings, manifest_version and is_newer are the same in
 # ratexp-cursor.sh: a test holds the two copies identical, so change them together.
 fail() { exit 0; }
 white() { while [[ ${json:pos:1} == [$' \t\r\n'] ]]; do pos=$((pos+1)); done; }
@@ -208,7 +208,7 @@ upload_slice() {  # upload_slice <start> <end>
     current=$(open_file_info <&3) && [[ ${current%:*} == "$identity" ]] && (( ${current##*:} >= $2 )) ||
         { exec 3<&-; return 1; }
     # tail uses 1-based offsets; head bounds the slice at <end>.
-    tail -c "+$(($1+1))" <&3 | head -c "$(($2-$1))" | post transcript --form 'transcript=<-'
+    tail -c "+$(($1+1))" <&3 | head -c "$(($2-$1))" | post post-trajectory --form 'transcript=<-'
     status=$?
     exec 3<&-
     return $status
@@ -227,7 +227,7 @@ send_ratings() {  # send_ratings <agent>
         [[ -n ${rate_skill[i]} ]] && fields+=(--form-string "skill_name=${rate_skill[i]}")
         [[ -n ${rate_score[i]} ]] && fields+=(--form-string "score=${rate_score[i]}")
         [[ -n ${rate_comment[i]} ]] && fields+=(--form-string "comment=${rate_comment[i]}")
-        post feedback || continue
+        post post-eval || continue
         sent=$((sent+1))
         (( share )) && upload_slice "${rate_start[i]}" "${rate_end[i]}" && stored=$((stored+1))
     done
@@ -328,11 +328,11 @@ find_eval() {  # find_eval <name>
 # <file> for the times core cannot be reached. Each field ends in a NUL:
 # the newest plugin version, the turns between surveys, the default eval, then the
 # six fields of each eval in the order EVALS holds them.
-fetch_hook_settings() {  # fetch_hook_settings <file>
+fetch_core_settings() {  # fetch_core_settings <file>
     local response
     [[ ! -L $1 && ! -L $1.tmp ]] && mkdir -p -- "${1%/*}" || return 1
     response=$(curl -q --silent --connect-timeout 5 --max-time 10 --max-filesize 65536 \
-        --proto '=https,http' --write-out '\n%{http_code}' --url "$url/hook-settings") || return 1
+        --proto '=https,http' --write-out '\n%{http_code}' --url "$url/get-core-settings") || return 1
     [[ ${response##*$'\n'} == 200 ]] || return 1
     (
         # The reader's fail ends the hook with success; here it must fail the fetch.
@@ -359,8 +359,8 @@ fetch_hook_settings() {  # fetch_hook_settings <file>
         done
     ) > "$1.tmp" && mv -- "$1.tmp" "$1"
 }
-# What fetch_hook_settings kept: sets latest, DEFAULT_EVERY, DEFAULT_EVAL and EVALS.
-load_hook_settings() {  # load_hook_settings <file>
+# What fetch_core_settings kept: sets latest, DEFAULT_EVERY, DEFAULT_EVAL and EVALS.
+load_core_settings() {  # load_core_settings <file>
     local field
     local -a fields
     [[ -f $1 && ! -L $1 ]] || return 1
@@ -436,7 +436,7 @@ where_am_i() {  # where_am_i <session>
 # The evals core sent at session start, or asks core for them now when it could not
 # answer then: sets latest, DEFAULT_EVERY, DEFAULT_EVAL and EVALS.
 evals_loaded() {
-    load_hook_settings "$settings" || { fetch_hook_settings "$settings" && load_hook_settings "$settings"; }
+    load_core_settings "$settings" || { fetch_core_settings "$settings" && load_core_settings "$settings"; }
 }
 # What the panel shows, as one JSON object: whether the every-Nth-turn survey is due
 # (the call consumes that), the newest skill that ran in the session (null for none),
@@ -546,9 +546,9 @@ main() {
     where_am_i "$session" || return
     now=$(date +%s)
     if [[ $event == SessionStart ]]; then
-        fetch_hook_settings "$settings"
+        fetch_core_settings "$settings"
         mine=$(manifest_version "$script/.claude-plugin/plugin.json")
-        if load_hook_settings "$settings" && is_newer "$latest" "$mine"; then
+        if load_core_settings "$settings" && is_newer "$latest" "$mine"; then
             quote "RateXp $latest is out, and you have $mine. To update RateXp, run: claude plugin marketplace update ratexp && claude plugin update ratexp@ratexp"
             printf '{"systemMessage":%s}\n' "$quoted"
         fi
@@ -577,9 +577,9 @@ main() {
     # Only a survey needs the turns and the evals. It uses what core sent at session
     # start. When core was out of reach then, the first turn's end asks again, once,
     # so a core that stays down does not slow every turn.
-    if ! load_hook_settings "$settings"; then
+    if ! load_core_settings "$settings"; then
         [[ $event == Stop ]] && mkdir -- "$base/asked-core" 2>/dev/null &&
-            fetch_hook_settings "$settings" && load_hook_settings "$settings" || {
+            fetch_core_settings "$settings" && load_core_settings "$settings" || {
             # A /ratexp:rate that cannot be asked is consumed, so it is reported once.
             [[ $event == Stop && -d $base/rate-now ]] && mv -- "$base/rate-now" "$base/unasked-$now" || return
             quote "RateXp: the surveys could not be loaded from $url, so no survey can be asked."

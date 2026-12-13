@@ -46,7 +46,7 @@ def test_every_response_carries_the_security_headers(client):
 def test_a_declared_content_length_over_the_cap_is_refused(client, monkeypatch):
     # Cheap path: the header says how big it is, so nothing has to be read.
     monkeypatch.setattr(serve_http, "MAX_BODY_BYTES", 10)
-    assert client.post("/feedback", json={"way": "too long for the cap"}).status_code == 413
+    assert client.post("/post-eval", json={"way": "too long for the cap"}).status_code == 413
 
 
 def _stream(total: int, chunk: int = 4096):
@@ -59,7 +59,7 @@ def test_a_chunked_body_over_the_cap_is_refused(client, captured_writes, monkeyp
     # A chunked body declares no length, so the header check has nothing to look
     # at and the cap has to hold on the bytes actually read.
     monkeypatch.setattr(serve_http, "MAX_BODY_BYTES", 1024)
-    response = client.post("/feedback", content=_stream(64 * 1024), headers=JSON_CT)
+    response = client.post("/post-eval", content=_stream(64 * 1024), headers=JSON_CT)
     assert response.request.headers.get("content-length") is None
     assert response.status_code == 413
     assert captured_writes == []
@@ -80,7 +80,7 @@ def test_an_oversized_body_stops_being_read_at_the_cap(monkeypatch):
         "type": "http",
         "http_version": "1.1",
         "method": "POST",
-        "path": "/feedback",
+        "path": "/post-eval",
         "query_string": b"",
         "root_path": "",
         "scheme": "http",
@@ -108,7 +108,7 @@ def test_an_oversized_body_stops_being_read_at_the_cap(monkeypatch):
 def test_a_chunked_body_within_the_cap_reaches_the_route_intact(client, captured_writes):
     # The middleware reads the body itself to meter it, so it has to replay it.
     body = b'{"skill_name": "demo", "agent": "claude-code", "score": 1, "comment": "ok"}'
-    response = client.post("/feedback", content=iter([body[:30], body[30:]]), headers=JSON_CT)
+    response = client.post("/post-eval", content=iter([body[:30], body[30:]]), headers=JSON_CT)
     assert response.status_code == 201
     assert captured_writes[-1].comment == "ok"
 
@@ -116,7 +116,7 @@ def test_a_chunked_body_within_the_cap_reaches_the_route_intact(client, captured
 def test_a_body_claiming_to_be_multipart_but_isnt_is_refused(client, captured_writes):
     # The form parser raises on truncated or garbled parts. Unhandled, that is a
     # 500 with a traceback on a public endpoint.
-    for path in ("/feedback", "/transcript"):
+    for path in ("/post-eval", "/post-trajectory"):
         response = client.post(
             path, content=b"garbage", headers={"content-type": "multipart/form-data; boundary=zz"}
         )
@@ -136,17 +136,17 @@ def test_core_serves_no_hook_script_and_no_installer(client):
         assert client.get(path).status_code == 404
 
 
-def test_hook_settings_carry_the_configured_surveys_and_turns(client):
+def test_core_settings_carry_the_configured_surveys_and_turns(client):
     # The plugin's hooks ask for these at session start.
     from load_config import DEFAULT_SURVEY_EVAL, DEFAULT_SURVEY_EVERY, EVALS
 
-    body = client.get("/hook-settings").json()
+    body = client.get("/get-core-settings").json()
     assert body["every"] == DEFAULT_SURVEY_EVERY
     assert body["default_eval"] == DEFAULT_SURVEY_EVAL
     assert body["evals"] == [{"name": name, **survey._asdict()} for name, survey in EVALS.items()]
 
 
-def test_hook_settings_carry_the_evals_exactly_as_written(client, monkeypatch):
+def test_core_settings_carry_the_evals_exactly_as_written(client, monkeypatch):
     # An admin writes the wording, so quotes, $(...) and backticks in it reach the
     # hooks as plain text.
     tricky = Eval(
@@ -154,11 +154,11 @@ def test_hook_settings_carry_the_evals_exactly_as_written(client, monkeypatch):
     )
     monkeypatch.setattr(serve_http, "EVALS", {"tricky": tricky})
     monkeypatch.setattr(serve_http, "DEFAULT_SURVEY_EVAL", "tricky")
-    body = client.get("/hook-settings").json()
+    body = client.get("/get-core-settings").json()
     assert body["default_eval"] == "tricky"
     assert body["evals"] == [{"name": "tricky", **tricky._asdict()}]
 
 
-def test_hook_settings_name_the_version_in_the_plugin_manifest(client):
+def test_core_settings_name_the_version_in_the_plugin_manifest(client):
     manifest = json.loads(serve_http.PLUGIN_MANIFEST.read_text(encoding="utf-8"))
-    assert client.get("/hook-settings").json()["plugin_version"] == manifest["version"]
+    assert client.get("/get-core-settings").json()["plugin_version"] == manifest["version"]

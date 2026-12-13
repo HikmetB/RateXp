@@ -6,20 +6,24 @@ Install it with pip, or put ratexp in requirements.txt:
 
 Or download this one file from your RateXp core, with the address of that core inside:
 
-    curl -fsSL https://ratexp-core.azurewebsites.net/sdk/python/ratexp.py -o ratexp.py
+    curl -fsSL https://ratexp-core.azurewebsites.net/get-python-sdk -o ratexp.py
 
-At the end of a run, your agent posts the rating question where the person is (the chat,
-the pull request, the Jira ticket). The person answers any of the evals in their own words.
-Then your agent sends the reply to RateXp, with the chat history:
+At the end of a run, your agent asks its own question where the person is (the chat, the pull
+request, the Jira ticket), built from the evals of core. The person answers any of the evals in
+their own words. Then your agent reads the eval values out of the reply, posts each one, and
+posts the run's messages when the person allowed it:
 
     from ratexp import RateXp
 
     rx = RateXp(agent="pr-review-agent")
-    post_comment(rx.rating_question())  # every eval of core, or rating_question([...])
-    ...  # the person replies, for example "satisfied yes, store, great review"
-    rating = rx.send_reply(reply_text, session_id="pr-42", messages=messages)
-    if rating is None:
-        ...  # the reply answers no eval: handle the reply as usual
+    evals = rx.get_evals()["evals"]
+    post_comment("\n".join(f"{e['question']} {e['good_label']} / {e['bad_label']}" for e in evals))
+    ...  # the person replies, for example "satisfied yes, great review"
+    for eval_name, value in rx.parse_eval_values(reply_text).items():
+        request_id = rx.post_eval(eval_name, value, session_id="pr-42", comment=reply_text)
+        if person_allowed_sharing:
+            rx.post_trajectory(messages, session_id="pr-42", request_id=request_id,
+                               eval_name=eval_name, value=value, comment=reply_text)
 
 The SDK talks to the hosted core, or to the core in the RATEXP_URL environment variable, or
 to the core_url you give RateXp. Python 3.9 or later, standard library only. The guide:
@@ -31,27 +35,14 @@ from __future__ import annotations
 import json
 import os
 import urllib.error
-import urllib.parse
 import urllib.request
 import uuid
-from dataclasses import dataclass
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 # The core to talk to when neither core_url nor RATEXP_URL names one: the hosted core. A
 # download from a core holds that core's address here instead.
 CORE_URL = "https://ratexp-core.azurewebsites.net"
-
-
-@dataclass(frozen=True)
-class Rating:
-    """The ratings in a person's reply. answers maps each eval that the person answered to
-    True for its good answer (for example True) and False for its bad one; store is True
-    when the person allowed RateXp to store the run's messages; comment is the whole reply."""
-
-    answers: dict[str, bool]
-    store: bool
-    comment: str
 
 
 class RateXpError(Exception):
@@ -65,7 +56,8 @@ class RateXpError(Exception):
 
 
 class RateXp:
-    """Asks for and sends the ratings of one agent, named by `agent` on the dashboard."""
+    """Calls core's API for one agent, named by `agent` on the dashboard. Each call has the
+    name of its core endpoint."""
 
     def __init__(
         self, agent: str, core_url: str | None = None, timeout_seconds: float = 30
@@ -74,80 +66,65 @@ class RateXp:
         self.core_url = (core_url or os.environ.get("RATEXP_URL") or CORE_URL).rstrip("/")
         self.timeout_seconds = timeout_seconds
 
-    def evals(self) -> dict:
+    def get_evals(self) -> dict:
         """The evals of core: {"default_eval": <name>, "evals": [{"name", "question",
         "good_label", "good_description", "bad_label", "bad_description"}, ...]}. One HTTP
         call."""
-        return self._call("GET", "/evals")
+        return self._call("GET", "/get-evals")
 
-    def rating_question(self, evals: list[str] | None = None) -> str:
-        """The text for your agent to post: one line for each eval named in `evals`, or for
-        every eval of core, then how to share and comment. One HTTP call."""
-        query = f"?{urllib.parse.urlencode({'evals': evals}, doseq=True)}" if evals else ""
-        return self._call("GET", f"/rating-question{query}")["text"]
-
-    def send_reply(
-        self,
-        reply: str,
-        *,
-        session_id: str,
-        messages: list | None = None,
-        evals: list[str] | None = None,
-        skill_name: str | None = None,
-    ) -> Rating | None:
-        """Send the person's reply to the rating question; give the same `evals` as to
-        rating_question. core reads the reply and stores one rating for each eval answered.
-        Returns None when the reply answers no eval. When the reply says store, also sends
-        `messages`, your agent's message list, with each rating. One HTTP call, plus one for
-        each rating when the messages go along."""
-        fields = self._run_fields(session_id, skill_name)
-        body = {**fields, "request_id": str(uuid.uuid4()), "reply": reply}
+    def parse_eval_values(self, reply: str, evals: list[str] | None = None) -> dict[str, bool]:
+        """The eval values in the person's reply: each answered eval, True for its good answer
+        and False for its bad one; empty when the reply answers no eval. `evals` names the
+        evals your question offered; None means every eval of core. core stores nothing. One
+        HTTP call."""
+        body: dict = {"reply": reply}
         if evals:
             body["evals"] = list(evals)
-        answer = self._call("POST", "/reply", body)
-        if answer["rating"] is None:
-            return None
-        rating = Rating(**answer["rating"])
-        if rating.store and messages:
-            for eval_name, value in rating.answers.items():
-                rated = self._rated(eval_name, value, rating.comment)
-                # The request_id core gave this rating, so a repeat stores nothing twice.
-                rated["request_id"] = answer["request_ids"][eval_name]
-                self._call("POST", "/transcript", {**fields, **rated, "messages": messages})
-        return rating
+        return self._call("POST", "/parse-eval-values", body)["eval_values"]
 
-    def send_rating(
+    def post_eval(
         self,
-        answers: dict[str, bool],
+        eval_name: str,
+        value: bool,
         *,
         session_id: str,
         comment: str | None = None,
-        store: bool = False,
-        messages: list | None = None,
+        skill_name: str | None = None,
+    ) -> str:
+        """Store the person's answer to one eval: True for its good answer, False for its bad
+        one. Returns the new request_id of the rating; give it to post_trajectory. One HTTP
+        call."""
+        request_id = str(uuid.uuid4())
+        body = {**self._run_fields(session_id, skill_name), "request_id": request_id}
+        self._call("POST", "/post-eval", {**body, **_rated(eval_name, value, comment)})
+        return request_id
+
+    def post_trajectory(
+        self,
+        messages: list,
+        *,
+        session_id: str,
+        request_id: str,
+        eval_name: str,
+        value: bool,
+        comment: str | None = None,
         skill_name: str | None = None,
     ) -> None:
-        """Store the answers that your own buttons collected: `answers` maps each eval name to
-        True for its good answer and False for its bad one. One rating for each eval, with
-        the same comment. When `store` is True, also sends `messages` with each rating; set
-        it only when the person allowed it. One HTTP call per eval, two with the messages."""
-        fields = self._run_fields(session_id, skill_name)
-        for eval_name, value in answers.items():
-            # One request_id for the rating and its messages, so a repeat stores nothing twice.
-            rated = {**self._rated(eval_name, value, comment), "request_id": str(uuid.uuid4())}
-            self._call("POST", "/feedback", {**fields, **rated})
-            if store and messages:
-                self._call("POST", "/transcript", {**fields, **rated, "messages": messages})
+        """Store your agent's messages for the rating that post_eval returned `request_id` for;
+        give the same eval_name, value and comment, which core labels the messages with. Call
+        it only when the person allowed it. One HTTP call."""
+        body = {**self._run_fields(session_id, skill_name), "request_id": request_id}
+        self._call(
+            "POST",
+            "/post-trajectory",
+            {**body, **_rated(eval_name, value, comment), "messages": messages},
+        )
 
     def _run_fields(self, session_id: str, skill_name: str | None) -> dict:
         fields = {"agent": self.agent, "session_id": session_id}
         if skill_name:
             fields["skill_name"] = skill_name
         return fields
-
-    @staticmethod
-    def _rated(eval_name: str, value: bool, comment: str | None) -> dict:
-        # The messages carry the rating too: core labels them with it.
-        return {"eval_name": eval_name, "score": 1 if value else 2, "comment": comment}
 
     def _call(self, method: str, path: str, body: dict | None = None) -> dict:
         data = None if body is None else json.dumps(body).encode()
@@ -162,3 +139,8 @@ class RateXp:
             raise RateXpError(e.code, e.read().decode("utf-8", "replace")) from e
         except OSError as e:  # no connection, or no answer in time
             raise RateXpError(0, str(e)) from e
+
+
+def _rated(eval_name: str, value: bool, comment: str | None) -> dict:
+    # The messages carry the rating too: core labels them with it.
+    return {"eval_name": eval_name, "score": 1 if value else 2, "comment": comment}

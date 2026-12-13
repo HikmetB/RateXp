@@ -137,7 +137,7 @@ Each part:
 | Part | `terraform.tfvars` | `config.yaml` |
 |---|---|---|
 | Redaction | `redaction_provider` selects the provider. `redaction_provider` wins over `redaction.provider` in `core/config.yaml`. | `redaction.enabled` in `core/config.yaml` switches redaction on or off. For the `azure` provider, put the output of `terraform output -raw language_endpoint` in `redaction.azure_endpoint` in `core/config.yaml`. |
-| Labeling and SDK replies | `enable_labeling` gives core the endpoint of the AI model. | `labeling.enabled` in `core/config.yaml` switches labeling on. `sdk.enabled` switches on the replies to the SDK rating question. `model.deployment` in `core/config.yaml` must be the same as `labeling_model`. |
+| Labeling and SDK replies | `enable_labeling` gives core the endpoint of the AI model. | `labeling.enabled` in `core/config.yaml` switches labeling on. `sdk.enabled` switches on the SDK replies. `model.deployment` in `core/config.yaml` must be the same as `labeling_model`. |
 | Destinations (Dynatrace, Phoenix, Bluebox) | The `dynatrace_*`, `phoenix_*` and `bluebox_*` values give each destination its endpoint and its token. | `write_adapters.<name>.enabled` in `core/config.yaml` switches each destination on. |
 | Retention | | `retention.keep_newest` in `core/config.yaml` sets how many of the newest ratings stay. `app_be_psql`, `custom_psql` and `phoenix` each have a `retention` switch in `core/config.yaml`. |
 | Read source of the app | `dynatrace_query_url` and the Dynatrace token give only the credentials of the read source. | `read_adapters` in `app/ratexp/config.yaml` selects the one read source. |

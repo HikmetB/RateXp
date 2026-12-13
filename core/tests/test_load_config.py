@@ -1,4 +1,4 @@
-"""The evals in evals/, and the label lists, the AI model and the SDK question in
+"""The evals in evals/, and the label lists, the AI model and the SDK reply prompt in
 config.yaml: what an admin may write there, what stops core at startup, and the root
 README's table that lists the evals.
 
@@ -282,11 +282,6 @@ def _import_core_with(tmp_path, change) -> subprocess.CompletedProcess:
         ("labeling", "enabled"),
         ("labeling", "groups"),
         ("sdk", "enabled"),
-        ("sdk", "question"),
-        ("sdk.question", "one_eval"),
-        ("sdk.question", "many_evals"),
-        ("sdk.question", "last_line"),
-        ("sdk.question", "subject"),
         ("sdk", "reply_prompt"),
     ],
 )
@@ -302,26 +297,16 @@ def test_every_model_labeling_and_sdk_key_is_required(tmp_path, section, key):
     assert f"missing required key: {section}.{key!r}" in result.stderr
 
 
-@pytest.mark.parametrize("line", ["", "  ", "two\nlines", "x" * 301, True])
-def test_an_sdk_question_line_that_is_not_one_line_of_text_stops_core(tmp_path, line):
-    def reword(config):
-        config["sdk"]["question"]["last_line"] = line
-
-    result = _import_core_with(tmp_path, reword)
-    assert result.returncode != 0
-    assert "sdk.question.last_line must be" in result.stderr
-
-
 @pytest.mark.parametrize(
     "prompt, complaint",
     [
         ("", "must be text"),
         (["a list"], "must be text"),
         ("x" * 4001, "must be at most 4000 characters"),
-        ('Fill answers with each label or "not answered", and is_rating.', "must name store"),
-        ("Read the reply: answers, is_rating, store.", 'must name "not answered"'),
+        ('Fill answers with each label or "not answered".', "must name is_rating"),
+        ("Read the reply: answers, is_rating.", 'must name "not answered"'),
     ],
-    ids=["empty", "not text", "too long", "no store", "no not answered"],
+    ids=["empty", "not text", "too long", "no is_rating", "no not answered"],
 )
 def test_a_reply_prompt_core_could_not_read_the_answer_of_stops_core(tmp_path, prompt, complaint):
     def rewrite(config):

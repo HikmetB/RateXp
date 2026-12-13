@@ -23,10 +23,10 @@ logger = logging.getLogger(__name__)
 _HTTP_TIMEOUT_SECONDS = 30
 
 
-def post_feedback(run: SeededRun, rating: Rating) -> bool:
-    """Send the agent's rating to core's /feedback. True if core accepted it."""
+def post_eval(run: SeededRun, rating: Rating) -> bool:
+    """Send the agent's rating to core's /post-eval. True if core accepted it."""
     return _post(
-        "/feedback",
+        "/post-eval",
         {
             **run.model_dump(),
             "eval_name": EVAL_NAME,
@@ -36,9 +36,9 @@ def post_feedback(run: SeededRun, rating: Rating) -> bool:
     )
 
 
-def post_transcript(run: SeededRun, messages: list, rating: Rating | None) -> bool:
+def post_trajectory(run: SeededRun, messages: list, rating: Rating | None) -> bool:
     """Send the run's ATIF trajectory, plus the rating's score and comment when there is
-    a rating, to core's /transcript. True if core accepted it."""
+    a rating, to core's /post-trajectory. True if core accepted it."""
     # Same eval as the rating: the Dynatrace dashboard filters transcripts by eval off
     # the transcript itself, without joining it to its rating.
     body = {**run.model_dump(), "eval_name": EVAL_NAME, "atif": messages_to_atif(run, messages)}
@@ -46,7 +46,7 @@ def post_transcript(run: SeededRun, messages: list, rating: Rating | None) -> bo
     # never stores either on the transcript.
     if rating is not None:
         body |= {"score": int(rating.score), "comment": rating.comment}
-    return _post("/transcript", body)
+    return _post("/post-trajectory", body)
 
 
 def _post(path: str, payload: dict) -> bool:

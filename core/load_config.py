@@ -124,7 +124,7 @@ def load_evals(folder: Path) -> dict[str, Eval]:
     return evals
 
 
-# The surveys a rating can answer, sent to the plugin's hooks at /hook-settings.
+# The surveys a rating can answer, sent to the plugin's hooks at /get-core-settings.
 EVALS: dict[str, Eval] = load_evals(_HERE / "evals")
 # The one the Claude Code picker asks, where Claude Code has no rating panel.
 DEFAULT_SURVEY_EVAL: str = _require("default_survey_eval")
@@ -287,38 +287,16 @@ LABEL_GROUPS: dict[str, LabelGroup] = load_label_groups(
 )
 
 
-class SdkQuestion(NamedTuple):
-    """config.yaml sdk.question: the lines core writes around the evals at /rating-question,
-    and the words that replace {subject} in each eval's question."""
-
-    one_eval: str
-    many_evals: str
-    last_line: str
-    subject: str
-
-
-# What the model answers for an eval that a reply to the SDK's question leaves out.
+# What the model answers for an eval that a reply leaves out.
 NOT_ANSWERED = "not answered"
 # The words sdk.reply_prompt must name: the keys of the model's answer, and NOT_ANSWERED;
 # modules/rating_extraction/extract_ratings.py reads the answer back with them.
-_REPLY_PROMPT_WORDS = ("answers", "is_rating", "store", f'"{NOT_ANSWERED}"')
+_REPLY_PROMPT_WORDS = ("answers", "is_rating", f'"{NOT_ANSWERED}"')
 _REPLY_PROMPT_MAX_CHARS = 4000
 
-# Replies to the RateXp SDK's rating question (see modules/rating_extraction/).
+# The replies that POST /parse-eval-values reads (see modules/rating_extraction/).
 _SDK: dict = _require("sdk")
 SDK_ENABLED: bool = bool(_require_in(_SDK, "sdk", "enabled"))
-_SDK_QUESTION = _require_in(_SDK, "sdk", "question")
-SDK_QUESTION = SdkQuestion(
-    *(
-        _eval_text(
-            "config.yaml",
-            f"sdk.question.{key}",
-            _require_in(_SDK_QUESTION, "sdk.question", key),
-            300,
-        )
-        for key in SdkQuestion._fields
-    )
-)
 _reply_prompt = _require_in(_SDK, "sdk", "reply_prompt")
 if not isinstance(_reply_prompt, str) or not _reply_prompt.strip():
     raise RuntimeError("config.yaml sdk.reply_prompt must be text")

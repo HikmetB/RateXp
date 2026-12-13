@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 
 class Feedback(BaseModel):
-    """A single rating, exchanged over the wire and persisted to PostgreSQL."""
+    """A person's answer to one eval (POST /post-eval), persisted to PostgreSQL."""
 
     created_at: str | None = None  # ISO8601 UTC; server fills if missing
     session_id: str | None = None  # server fills if missing
@@ -22,7 +22,8 @@ class Feedback(BaseModel):
 
 
 class Transcript(BaseModel):
-    """A consented full conversation, stored as ATIF JSON (see build_trajectory.py)."""
+    """A consented full conversation (POST /post-trajectory), stored as ATIF JSON (see
+    build_trajectory.py)."""
 
     created_at: str | None = None  # ISO8601 UTC; server fills if missing
     session_id: str | None = None  # server fills if missing
@@ -40,15 +41,9 @@ class Transcript(BaseModel):
     labels: dict[str, str] = {}
 
 
-class Reply(BaseModel):
-    """A person's reply to a rating question, sent by the RateXp SDK (see
-    core/sdk/). Core reads it into one Feedback per answered eval, with the whole
-    reply as the comment of each."""
+class ReplyToParse(BaseModel):
+    """A person's reply in their own words, for core to read the eval values out of (see
+    POST /parse-eval-values). Nothing is stored."""
 
-    session_id: str | None = None  # server fills if missing
-    skill_name: str | None = None  # absent when the rating is for a whole run
-    agent: str  # required; names the agent, e.g. "pr-review-agent"
-    evals: list[str] | None = None  # the evals the question offered, as in evals/; None = all
     reply: str  # required; the person's words, as they wrote them
-    # Idempotency key; each rating gets "<request_id>:<eval name>", dedup when present.
-    request_id: str | None = None
+    evals: list[str] | None = None  # the evals the reply can answer, as in evals/; None = all

@@ -7,20 +7,24 @@
  *
  * Or download this one file from your RateXp core, with the address of that core inside:
  *
- *     curl -fsSL https://ratexp-core.azurewebsites.net/sdk/typescript/ratexp.ts -o ratexp.ts
+ *     curl -fsSL https://ratexp-core.azurewebsites.net/get-typescript-sdk -o ratexp.ts
  *
- * At the end of a run, your agent posts the rating question where the person is (the chat,
- * the pull request, the Jira ticket). The person answers any of the evals in their own words.
- * Then your agent sends the reply to RateXp, with the chat history:
+ * At the end of a run, your agent asks its own question where the person is (the chat, the
+ * pull request, the Jira ticket), built from the evals of core. The person answers any of the
+ * evals in their own words. Then your agent reads the eval values out of the reply, posts each
+ * one, and posts the run's messages when the person allowed it:
  *
  *     import { RateXp } from "@ratexp/ratexp"; // or "./ratexp" for the downloaded file
  *
  *     const rx = new RateXp({ agent: "pr-review-agent" });
- *     await postComment(await rx.ratingQuestion()); // every eval of core, or ratingQuestion([...])
- *     // ... the person replies, for example "satisfied yes, store, great review"
- *     const rating = await rx.sendReply(replyText, { sessionId: "pr-42", messages });
- *     if (rating === null) {
- *       // the reply answers no eval: handle the reply as usual
+ *     const { evals } = await rx.getEvals();
+ *     await postComment(evals.map((e) => `${e.question} ${e.good_label} / ${e.bad_label}`).join("\n"));
+ *     // ... the person replies, for example "satisfied yes, great review"
+ *     for (const [evalName, value] of Object.entries(await rx.parseEvalValues(replyText))) {
+ *       const requestId = await rx.postEval(evalName, value, { sessionId: "pr-42", comment: replyText });
+ *       if (personAllowedSharing) {
+ *         await rx.postTrajectory(messages, { sessionId: "pr-42", requestId, evalName, value, comment: replyText });
+ *       }
  *     }
  *
  * The SDK talks to the hosted core, or to the core in the RATEXP_URL environment variable, or
@@ -31,17 +35,6 @@
 // The core to talk to when neither coreUrl nor RATEXP_URL names one: the hosted core. A
 // download from a core holds that core's address here instead.
 export const CORE_URL: string = "https://ratexp-core.azurewebsites.net";
-
-/**
- * The ratings in a person's reply. answers maps each eval that the person answered to true for
- * its good answer (for example True) and false for its bad one; store is true when the person
- * allowed RateXp to store the run's messages; comment is the whole reply.
- */
-export interface Rating {
-  answers: Record<string, boolean>;
-  store: boolean;
-  comment: string;
-}
 
 /** One eval of core: its question, and the label and meaning of each answer. */
 export interface Eval {
@@ -72,14 +65,13 @@ export class RateXpError extends Error {
   }
 }
 
-/** What the ratings are about: the run, and optionally its messages and skill. */
+/** The run that a rating is about. */
 export interface RunOptions {
   sessionId: string;
-  messages?: unknown[];
   skillName?: string;
 }
 
-/** Asks for and sends the ratings of one agent, named by `agent` on the dashboard. */
+/** Calls core's API for one agent, named by `agent` on the dashboard. Each call has the name of its core endpoint. */
 export class RateXp {
   readonly agent: string;
   readonly coreUrl: string;
@@ -92,83 +84,57 @@ export class RateXp {
   }
 
   /** The evals of core, each with its question and the label and meaning of each answer. One HTTP call. */
-  async evals(): Promise<EvalList> {
-    return this.call("GET", "/evals");
+  async getEvals(): Promise<EvalList> {
+    return this.call("GET", "/get-evals");
   }
 
   /**
-   * The text for your agent to post: one line for each eval named in `evals`, or for every
-   * eval of core, then how to share and comment. One HTTP call.
+   * The eval values in the person's reply: each answered eval, true for its good answer and
+   * false for its bad one; empty when the reply answers no eval. `evals` names the evals your
+   * question offered; none means every eval of core. core stores nothing. One HTTP call.
    */
-  async ratingQuestion(evals?: string[]): Promise<string> {
-    const query = evals?.length
-      ? `?${new URLSearchParams(evals.map((name) => ["evals", name]))}`
-      : "";
-    const answer = await this.call("GET", `/rating-question${query}`);
-    return answer.text;
+  async parseEvalValues(reply: string, evals?: string[]): Promise<Record<string, boolean>> {
+    const body: Record<string, unknown> = { reply };
+    if (evals?.length) {
+      body.evals = evals;
+    }
+    const answer = await this.call("POST", "/parse-eval-values", body);
+    return answer.eval_values;
   }
 
   /**
-   * Send the person's reply to the rating question; give the same `evals` as to
-   * ratingQuestion. core reads the reply and stores one rating for each eval answered.
-   * Resolves to null when the reply answers no eval. When the reply says store, also sends
-   * `messages`, your agent's message list, with each rating. One HTTP call, plus one for each
-   * rating when the messages go along.
+   * Store the person's answer to one eval: true for its good answer, false for its bad one.
+   * Resolves to the new request ID of the rating; give it to postTrajectory. One HTTP call.
    */
-  async sendReply(
-    reply: string,
-    options: RunOptions & { evals?: string[] },
-  ): Promise<Rating | null> {
-    const fields = this.runFields(options);
-    const body: Record<string, unknown> = { ...fields, request_id: crypto.randomUUID(), reply };
-    if (options.evals?.length) {
-      body.evals = options.evals;
-    }
-    const answer = await this.call("POST", "/reply", body);
-    if (answer.rating === null) {
-      return null;
-    }
-    const rating: Rating = {
-      answers: answer.rating.answers,
-      store: answer.rating.store,
-      comment: answer.rating.comment,
-    };
-    if (rating.store && options.messages?.length) {
-      for (const [evalName, value] of Object.entries(rating.answers)) {
-        await this.call("POST", "/transcript", {
-          ...fields,
-          ...rated(evalName, value, rating.comment),
-          // The request_id core gave this rating, so a repeat stores nothing twice.
-          request_id: answer.request_ids[evalName],
-          messages: options.messages,
-        });
-      }
-    }
-    return rating;
+  async postEval(
+    evalName: string,
+    value: boolean,
+    options: RunOptions & { comment?: string },
+  ): Promise<string> {
+    const requestId = crypto.randomUUID();
+    await this.call("POST", "/post-eval", {
+      ...this.runFields(options),
+      request_id: requestId,
+      ...rated(evalName, value, options.comment ?? null),
+    });
+    return requestId;
   }
 
   /**
-   * Store the answers that your own buttons collected: `answers` maps each eval name to true
-   * for its good answer and false for its bad one. One rating for each eval, with the same
-   * comment. When `store` is true, also sends `messages` with each rating; set it only when
-   * the person allowed it. One HTTP call per eval, two with the messages.
+   * Store your agent's messages for the rating that postEval resolved `requestId` for; give
+   * the same evalName, value and comment, which core labels the messages with. Call it only
+   * when the person allowed it. One HTTP call.
    */
-  async sendRating(
-    answers: Record<string, boolean>,
-    options: RunOptions & { comment?: string; store?: boolean },
+  async postTrajectory(
+    messages: unknown[],
+    options: RunOptions & { requestId: string; evalName: string; value: boolean; comment?: string },
   ): Promise<void> {
-    const fields = this.runFields(options);
-    for (const [evalName, value] of Object.entries(answers)) {
-      // One request_id for the rating and its messages, so a repeat stores nothing twice.
-      const rating = {
-        ...rated(evalName, value, options.comment ?? null),
-        request_id: crypto.randomUUID(),
-      };
-      await this.call("POST", "/feedback", { ...fields, ...rating });
-      if (options.store && options.messages?.length) {
-        await this.call("POST", "/transcript", { ...fields, ...rating, messages: options.messages });
-      }
-    }
+    await this.call("POST", "/post-trajectory", {
+      ...this.runFields(options),
+      request_id: options.requestId,
+      ...rated(options.evalName, options.value, options.comment ?? null),
+      messages,
+    });
   }
 
   private runFields(options: RunOptions): Record<string, string> {

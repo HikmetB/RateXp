@@ -81,8 +81,16 @@ sdk:
 # The MCP server at /mcp, for AI apps without the RateXp plugin (docs/mcp.md).
 mcp:
   enabled: true                  # false = core answers 404 at /mcp
-  # What core tells each AI app about RateXp when the app connects. Keep the words
-  # get_evals, end_of_task and post_eval: the AI calls the tools of RateXp by these names.
+  # The text that core sends to each AI app (Claude, ChatGPT, ...) when the app connects.
+  # The AI of the app follows the text to:
+  #   - offer the evals: after about one in five finished tasks, or when the person asks;
+  #   - read the reply of the person: yes is the good label, no is the bad label, and an
+  #     unclear answer is skipped;
+  #   - store each answered eval with post_eval, with the whole reply as the comment.
+  # core stores what the AI sends and does not check it: this text is all that guides the AI.
+  # You can reword the text, for example into another language. Keep the words get_evals,
+  # end_of_task and post_eval: they are the names of the tools of RateXp, and core does not
+  # start without them.
   instructions: |
     RateXp collects human evals: the person you work for rates your work on a few evals.
     Each eval has a text and two values, a good one and a bad one. Call them evals, never

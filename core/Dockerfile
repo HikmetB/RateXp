@@ -54,7 +54,7 @@ RUN python -m spacy download en_core_web_sm && \
     python -m spacy download pt_core_news_sm && \
     python -m spacy download ru_core_news_sm
 
-# The evals core sends to the plugin's hooks at /hook-settings. modules/ carries the
+# The evals core sends to the plugin's hooks at /get-core-settings. modules/ carries the
 # migration .sql files alongside the code that applies them.
 COPY load_config.py config.yaml ./
 COPY evals/ ./evals/
@@ -68,9 +68,14 @@ COPY modules/ ./modules/
 # docs-server/ sits beside core/ in the repo, so docker compose's live mount of core/
 # over /app leaves it in place.
 COPY --from=guide /repo/docs-server/site /docs-server/site
-# The plugin's manifest, for the newest plugin version at /hook-settings. It sits
-# beside /app as plugins/ sits beside core/ in the repo, for the same reason.
+# The plugins' hook files: the newest plugin version at /get-core-settings, and the hook
+# script and hook list of each plugin at /get-claude-code-hooks and /get-cursor-hooks. They
+# sit beside /app as plugins/ sits beside core/ in the repo, for the same reason.
+COPY --from=repo plugins/claude-code/ratexp-claude.sh /plugins/claude-code/ratexp-claude.sh
 COPY --from=repo plugins/claude-code/.claude-plugin/plugin.json /plugins/claude-code/.claude-plugin/plugin.json
+COPY --from=repo plugins/cursor/ratexp-cursor.sh /plugins/cursor/ratexp-cursor.sh
+COPY --from=repo plugins/cursor/hooks/hooks.json /plugins/cursor/hooks/hooks.json
+COPY --from=repo plugins/cursor/.cursor-plugin/plugin.json /plugins/cursor/.cursor-plugin/plugin.json
 
 # Non-root runtime user; owns nothing writable in /app or the venv.
 RUN useradd -u 10001 -m ratexp && chown -R ratexp:ratexp /app /opt/venv

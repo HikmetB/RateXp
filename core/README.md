@@ -38,6 +38,10 @@ core/
   `plugins/cursor/` at the repo root. At the start of each session, the hook scripts read the
   evals and the number of turns from `/get-core-settings`. core reads the newest plugin version
   from `plugins/claude-code/.claude-plugin/plugin.json`.
+- **Hook downloads:** core serves the hook files of each plugin as a `.tar.gz` at
+  `/get-claude-code-hooks` and `/get-cursor-hooks`. Each archive holds the hook script and the
+  JSON files with the hook list and the plugin version, at their paths in the plugin folder. In
+  the hook script, the address of the core that serves the archive replaces the hosted address.
 
 ## Run locally: start core on your machine
 

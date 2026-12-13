@@ -40,7 +40,7 @@ if DEFAULT_SURVEY_EVERY < 1:
 
 
 class Eval(NamedTuple):
-    """One eval: its text, and the label and description of each answer.
+    """One eval: its text, and the label and description of each value.
 
     The plugin's hooks read these fields by these names, in this order, right after the
     eval's name (see api/serve_http.py). So a field is added, moved or renamed only
@@ -104,21 +104,21 @@ def load_evals(folder: Path) -> dict[str, Eval]:
             raise RuntimeError(f"{source}: must hold text, good and bad")
         survey = _laid_over(base, survey)
         text = _eval_text(source, "text", survey.get("text"), 300)
-        answers: list[str] = []
-        for answer in ("good", "bad"):
-            given = survey.get(answer)
+        values: list[str] = []
+        for value in ("good", "bad"):
+            given = survey.get(value)
             if not isinstance(given, dict):
-                raise RuntimeError(f"{source}: {answer} must hold a label and a description")
-            label = _eval_text(source, f"{answer}.label", given.get("label"), 40)
+                raise RuntimeError(f"{source}: {value} must hold a label and a description")
+            label = _eval_text(source, f"{value}.label", given.get("label"), 40)
             # Claude Code hands back the ticked labels joined by ", ", quoting any
             # label that holds a comma - a label with either could not be read back.
             if "," in label or '"' in label:
-                raise RuntimeError(f"{source}: {answer}.label may not hold a comma or a quote")
-            description = _eval_text(source, f"{answer}.description", given.get("description"), 200)
-            answers += [label, description]
-        if answers[0] == answers[2]:
+                raise RuntimeError(f"{source}: {value}.label may not hold a comma or a quote")
+            description = _eval_text(source, f"{value}.description", given.get("description"), 200)
+            values += [label, description]
+        if values[0] == values[2]:
             raise RuntimeError(f"{source}: good and bad need different labels")
-        evals[path.stem] = Eval(text, *answers)
+        evals[path.stem] = Eval(text, *values)
     if not evals:
         raise RuntimeError(f"{folder} holds no eval - add one as <name>.yaml")
     return evals
@@ -291,7 +291,7 @@ LABEL_GROUPS: dict[str, LabelGroup] = load_label_groups(
 NOT_ANSWERED = "not answered"
 # The words sdk.reply_prompt must name: the keys of the model's answer, and NOT_ANSWERED;
 # modules/eval_parsing/parse_eval_values.py reads the answer back with them.
-_REPLY_PROMPT_WORDS = ("answers", "is_rating", f'"{NOT_ANSWERED}"')
+_REPLY_PROMPT_WORDS = ("values", "is_rating", f'"{NOT_ANSWERED}"')
 _REPLY_PROMPT_MAX_CHARS = 4000
 
 # The replies that POST /parse-eval-values reads (see modules/eval_parsing/).

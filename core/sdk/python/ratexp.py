@@ -73,7 +73,7 @@ class RateXp:
         return self._call("GET", "/get-evals")
 
     def parse_eval_values(self, reply: str, evals: list[str] | None = None) -> dict[str, bool]:
-        """The eval values in the person's reply: each answered eval, True for its good answer
+        """The eval values in the person's reply: each answered eval, True for its good value
         and False for its bad one; empty when the reply answers no eval. `evals` names the
         evals your agent posted; None means every eval of core. core stores nothing. One
         HTTP call."""
@@ -91,7 +91,7 @@ class RateXp:
         comment: str | None = None,
         skill_name: str | None = None,
     ) -> str:
-        """Store the person's answer to one eval: True for its good answer, False for its bad
+        """Store the value the person gave one eval: True for its good value, False for its bad
         one. Returns the new request_id of the rating; give it to post_trajectory. One HTTP
         call."""
         request_id = str(uuid.uuid4())

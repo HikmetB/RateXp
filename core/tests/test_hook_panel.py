@@ -99,7 +99,7 @@ def test_the_panel_shows_every_eval_core_sent(h):
         "good_description": "The result was helpful.",
         "bad": "Bad",
         "bad_description": "Not helpful.",
-    }, "each answer comes with what it means"
+    }, "each value comes with what it means"
     assert shown["skill"] is None, "no skill has run yet"
     assert shown["due"] is False
 

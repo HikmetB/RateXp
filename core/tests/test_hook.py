@@ -56,7 +56,7 @@ PLUGIN_VERSION = "1.4.0"
 # The turns between surveys that core sends, where a real core sends config.yaml's.
 CORE_EVERY = 5
 # The evals core sends, where a real core sends its evals/, each as its text,
-# then the label and description of the good answer and of the bad one. The
+# then the label and description of the good value and of the bad one. The
 # default stands in for core's human-satisfaction, the one the picker asks; a test
 # that needs the picker to ask another makes that one core's default.
 DEFAULT_EVAL = "human-satisfaction"
@@ -847,7 +847,7 @@ def test_another_command_is_a_skill_starting_not_a_request(hook, other):
 
 
 def test_core_s_default_eval_words_the_survey(hook):
-    """The picker asks core's default eval: its question, and its two answers."""
+    """The picker asks core's default eval: its text, and its two values."""
     hook.keep_settings(default_eval="code-quality")
     picker = hook.ask()
     question = picker["questions"][0]

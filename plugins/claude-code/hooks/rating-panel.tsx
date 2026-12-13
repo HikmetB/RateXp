@@ -315,9 +315,9 @@ function box(isTicked: boolean) {
   return isTicked ? '[x]' : '[ ]'
 }
 
-// An eval's answer, its box after the label ("True [x]"), the label padded to <width>
+// An eval's value, its box after the label ("True [x]"), the label padded to <width>
 // so the boxes of one question stand in a column.
-function answerTick(label: string, isTicked: boolean, width: number) {
+function valueTick(label: string, isTicked: boolean, width: number) {
   return `${label.padEnd(width)} ${box(isTicked)}`
 }
 
@@ -513,13 +513,13 @@ function drawPanel($: EngineInterface, e: ResolveInput, shown: Survey, hint: str
               <Text bold>{one.text}</Text>
               <Box gap={1}>
                 <Button key={`good-${one.name}`} plain onPress={pick(one.name, 'good')}>
-                  <Text color="green">{answerTick(one.good, verdicts[one.name] === 'good', width)}</Text>
+                  <Text color="green">{valueTick(one.good, verdicts[one.name] === 'good', width)}</Text>
                 </Button>
                 <Text dimColor>{one.good_description}</Text>
               </Box>
               <Box gap={1}>
                 <Button key={`bad-${one.name}`} plain onPress={pick(one.name, 'bad')}>
-                  <Text color="red">{answerTick(one.bad, verdicts[one.name] === 'bad', width)}</Text>
+                  <Text color="red">{valueTick(one.bad, verdicts[one.name] === 'bad', width)}</Text>
                 </Button>
                 <Text dimColor>{one.bad_description}</Text>
               </Box>

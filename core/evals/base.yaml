@@ -12,7 +12,7 @@
 good:
   label: "True"                  # one line, at most 40 characters, no comma or quote -
                                  # quoted, since YAML reads a bare True as a boolean
-  # description: ...             # one line, at most 200 characters: what this answer means
+  # description: ...             # one line, at most 200 characters: what this value means
 bad:
   label: "False"                 # must differ from good's label
   # description: ...

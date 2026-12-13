@@ -303,8 +303,8 @@ def test_every_model_labeling_and_sdk_key_is_required(tmp_path, section, key):
         ("", "must be text"),
         (["a list"], "must be text"),
         ("x" * 4001, "must be at most 4000 characters"),
-        ('Fill answers with each label or "not answered".', "must name is_rating"),
-        ("Read the reply: answers, is_rating.", 'must name "not answered"'),
+        ('Fill values with each label or "not answered".', "must name is_rating"),
+        ("Read the reply: values, is_rating.", 'must name "not answered"'),
     ],
     ids=["empty", "not text", "too long", "no is_rating", "no not answered"],
 )

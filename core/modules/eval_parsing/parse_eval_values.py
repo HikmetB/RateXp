@@ -49,15 +49,15 @@ def _schema(evals: dict[str, Eval]) -> dict:
     return {
         "type": "object",
         "additionalProperties": False,
-        "required": ["is_rating", "answers"],
+        "required": ["is_rating", "values"],
         "properties": {
             "is_rating": {"type": "boolean"},
-            "answers": {
+            "values": {
                 "type": "object",
                 "additionalProperties": False,
                 "required": list(labels),
                 "properties": {
-                    name: {"type": "string", "enum": values} for name, values in labels.items()
+                    name: {"type": "string", "enum": allowed} for name, allowed in labels.items()
                 },
             },
         },
@@ -80,12 +80,12 @@ def parse_eval_values(reply: str, evals: dict[str, Eval]) -> dict[str, bool]:
         "rating_reply",
         _schema(evals),
     )
-    answers: dict[str, bool] = {}
+    eval_values: dict[str, bool] = {}
     for name, survey in evals.items():
-        picked = answer["answers"][name]
+        picked = answer["values"][name]
         # The schema already holds the model to the labels; this catches it if it didn't.
         if picked not in (survey.good_label, survey.bad_label, NOT_ANSWERED):
-            raise ValueError(f"answer for {name} is off the labels: {picked!r}")
+            raise ValueError(f"value for {name} is off the labels: {picked!r}")
         if picked != NOT_ANSWERED:
-            answers[name] = picked == survey.good_label
-    return answers if answer["is_rating"] is True else {}
+            eval_values[name] = picked == survey.good_label
+    return eval_values if answer["is_rating"] is True else {}

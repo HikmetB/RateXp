@@ -178,7 +178,7 @@ test('without consent the script hears no', async ($, on) => {
   await ui.unmount()
 })
 
-test('each answer shows what it means beside its button', async ($, on) => {
+test('each value shows what it means beside its button', async ($, on) => {
   engine(on)
   await $.command.run({ command: 'ratexp:rate', args: '' })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })

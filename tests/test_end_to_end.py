@@ -318,7 +318,7 @@ def test_hook_round_trip(app_url, http, tmp_path, hook, share, oversized):
     # 1. The rating is on the dashboard, under the skill's name and the eval asked.
     row = _poll(lambda: _find(_get(http, f"{app_url}/feedback", full="true"), skill))
     assert row is not None, f"{skill} never appeared on the dashboard"
-    assert row["score"] == 1  # the good answer
+    assert row["score"] == 1  # the good value
     assert row["eval_name"] == default["name"]
     assert row["session_id"] == session_id
 

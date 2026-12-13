@@ -18,7 +18,7 @@ deploy your own copy of RateXp. See [Custom deploy](./custom-deploy.md). And fol
 
 1. **Copy the base file:** Copy [`core/evals/base.yaml`](../core/evals/base.yaml) to
    `core/evals/<custom-eval-name>.yaml`. Rename the placeholder.
-2. **Write the eval:** Write the text and the two answers. The comments in `base.yaml`
+2. **Write the eval:** Write the text and the two values. The comments in `base.yaml`
    give the rules.
 3. **Deploy your own RateXp:** See
    [Custom deploy](./custom-deploy.md#deploy-to-azure-from-zero-to-live).

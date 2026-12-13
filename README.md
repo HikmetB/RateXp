@@ -290,7 +290,7 @@ Dynatrace app shows the two ratings and the chat.
 <!-- shared:start available-human-evals -->
 ## Available human evals: the text of each eval
 
-The answer to each eval is **True** or **False**.
+The value of each eval is **True** or **False**.
 
 | Eval | Text |
 |---|---|

@@ -36,7 +36,7 @@
 // download from a core holds that core's address here instead.
 export const CORE_URL: string = "https://ratexp-core.azurewebsites.net";
 
-/** One eval of core: its text, and the label and meaning of each answer. */
+/** One eval of core: its text, and the label and meaning of each value. */
 export interface Eval {
   name: string;
   text: string;
@@ -83,13 +83,13 @@ export class RateXp {
     this.timeoutMs = options.timeoutMs ?? 30_000;
   }
 
-  /** The evals of core, each with its text and the label and meaning of each answer. One HTTP call. */
+  /** The evals of core, each with its text and the label and meaning of each value. One HTTP call. */
   async getEvals(): Promise<EvalList> {
     return this.call("GET", "/get-evals");
   }
 
   /**
-   * The eval values in the person's reply: each answered eval, true for its good answer and
+   * The eval values in the person's reply: each answered eval, true for its good value and
    * false for its bad one; empty when the reply answers no eval. `evals` names the evals your
    * agent posted; none means every eval of core. core stores nothing. One HTTP call.
    */
@@ -103,7 +103,7 @@ export class RateXp {
   }
 
   /**
-   * Store the person's answer to one eval: true for its good answer, false for its bad one.
+   * Store the value the person gave one eval: true for its good value, false for its bad one.
    * Resolves to the new request ID of the rating; give it to postTrajectory. One HTTP call.
    */
   async postEval(

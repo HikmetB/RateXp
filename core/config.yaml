@@ -69,12 +69,12 @@ labeling:
 sdk:
   enabled: true                  # false = core reads no reply: POST /parse-eval-values answers 503
   # The prompt of the AI model that reads each reply. core adds one line for each eval on
-  # offer at the end. Keep the words answers, is_rating and "not answered": core reads the
+  # offer at the end. Keep the words values, is_rating and "not answered": core reads the
   # model's answer back with them.
   reply_prompt: >
     A person used an AI agent and was then shown the evals below about its work; the person
     may answer any of them, in any words and any language. Read the
-    person's reply. answers holds, for each eval, the label the person picked for it, or
+    person's reply. values holds, for each eval, the label the person picked for it, or
     "not answered". is_rating is true only when the reply answers at least one eval. The
     evals:
 

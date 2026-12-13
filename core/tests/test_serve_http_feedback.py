@@ -1,4 +1,4 @@
-"""POST /post-eval: what an eval answer may look like on the wire, and what it may not.
+"""POST /post-eval: what an eval value may look like on the wire, and what it may not.
 
 `client`, `captured_writes` and `no_destination_accepts` come from conftest.py.
 """

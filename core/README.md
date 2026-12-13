@@ -132,7 +132,7 @@ startup with an error.
   rating panel and the Cursor CLI survey, where one text is for the session and for the
   skill. In the prompt that reads an SDK reply, core replaces `{subject}` with "it".
 - **`default_survey_eval`, eval `label` and `description`:** The label (with no commas) and the
-  description of the `good` answer and of the `bad` answer.
+  description of the `good` value and of the `bad` value.
 - **`default_survey_eval`, Base file:** core puts each eval file over
   [`evals/base.yaml`](./evals/base.yaml). The base file holds the values that all evals share:
   the True and False labels. An eval file holds only the values that are different. A value in
@@ -172,7 +172,7 @@ startup with an error.
 - **`labeling`, Empty labels:** Labeling never stops a save. The labels stay empty in these
   cases: labeling is off, the endpoint is not set, the masks or the model fail, the model takes
   longer than `model.timeout_seconds`, or the conversation is an oversized stub.
-- **`sdk.reply_prompt`, Words to keep:** `answers`, `is_rating` and `"not answered"`. core
+- **`sdk.reply_prompt`, Words to keep:** `values`, `is_rating` and `"not answered"`. core
   reads the answer of the model back with these words, and does not start when one is
   missing. The prompt is at most 4,000 characters.
 - **`sdk`, Other languages:** The model reads replies in any language. To ask in another

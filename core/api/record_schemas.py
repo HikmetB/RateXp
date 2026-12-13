@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 
 class Feedback(BaseModel):
-    """A person's answer to one eval (POST /post-eval), persisted to PostgreSQL."""
+    """The value a person gave one eval (POST /post-eval), persisted to PostgreSQL."""
 
     created_at: str | None = None  # ISO8601 UTC; server fills if missing
     session_id: str | None = None  # server fills if missing

@@ -1,5 +1,5 @@
 """core's API: send the plugin its settings and every client the evals, parse a person's reply
-into eval values, store eval answers and consented trajectories, and serve the SDK files and the
+into eval values, store eval values and consented trajectories, and serve the SDK files and the
 docs site."""
 
 from __future__ import annotations
@@ -161,7 +161,7 @@ def _evals_as_json() -> list[dict]:
 
 @app.get("/get-evals")
 def get_evals() -> dict:
-    """The evals this core asks: the default eval, and each eval's text and its two answers
+    """The evals this core asks: the default eval, and each eval's text and its two values
     with what they mean."""
     return {"default_eval": DEFAULT_SURVEY_EVAL, "evals": _evals_as_json()}
 
@@ -228,8 +228,8 @@ async def parse_eval_values(request: Request) -> dict:
 
 @app.post("/post-eval", status_code=status.HTTP_201_CREATED)
 async def post_eval(request: Request) -> dict[str, str]:
-    """Store a person's answer to one eval: an optional score (1 = good, 2 = bad) and comment,
-    labeled."""
+    """Store the value a person gave one eval: an optional score (1 = good, 2 = bad) and
+    comment, labeled."""
     data = await _read_body(request)
     try:
         record = Feedback(**data)
@@ -246,7 +246,7 @@ async def post_eval(request: Request) -> dict[str, str]:
 @app.post("/post-trajectory", status_code=status.HTTP_201_CREATED)
 async def post_trajectory(request: Request) -> dict[str, str]:
     """Store a consented trajectory supplied as raw JSONL, a message list or an ATIF object.
-    The eval answer's score and comment may come along: core labels the conversation with
+    The eval value's score and comment may come along: core labels the conversation with
     them, and stores neither on the trajectory."""
     data = await _read_body(request)
     raw = data.pop("transcript", None)

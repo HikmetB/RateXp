@@ -23,7 +23,7 @@ DEFAULT_EVERY=''
 DEFAULT_EVAL=''
 # The evals core offers, six fields each: the eval's name, its text - where
 # {subject}, if used, becomes what is rated - then the label and description of the
-# good answer, and of the bad one.
+# good value, and of the bad one.
 EVALS=()
 
 # Strict JSON reader using indexed arrays (also supported by macOS Bash 3.2).
@@ -312,7 +312,7 @@ triage() {
     esac
 }
 # One of the evals in EVALS, by name: sets its text, and the label and
-# description of each answer. Fails for a name core does not offer.
+# description of each value. Fails for a name core does not offer.
 find_eval() {  # find_eval <name>
     local i
     for ((i=0; i+5<${#EVALS[@]}; i+=6)); do
@@ -441,7 +441,7 @@ evals_loaded() {
 # What the panel shows, as one JSON object: whether the every-Nth-turn survey is due
 # (the call consumes that), the newest skill that ran in the session (null for none),
 # and each eval's name, text, and the label and meaning of its good and its bad
-# answer. An object with only `error` when the evals cannot
+# value. An object with only `error` when the evals cannot
 # be loaded.
 panel() {  # panel <session>
     local due=false skill='' out i

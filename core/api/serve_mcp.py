@@ -80,8 +80,8 @@ def _evals_default_first() -> list[EvalToPost]:
 @server.tool()
 async def post_eval(eval_name: str, value: bool, ctx: Context, comment: str | None = None) -> str:
     """Store the value that the person gave one eval: value true for the eval's good label,
-    false for its bad label. comment: the person's words. Call once for each eval that the
-    person answered, never for an eval that the person left out.
+    false for its bad label. comment: the whole reply of the person, word for word. Call once
+    for each eval that the person answered, never for an eval that the person left out.
     """
     if eval_name not in EVALS:
         raise ToolError(f"unknown eval {eval_name!r}; use any of {list(EVALS)}")

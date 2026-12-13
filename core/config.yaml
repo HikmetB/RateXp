@@ -93,16 +93,30 @@ mcp:
     - When the person asks to rate, or runs the rate prompt, call get_evals and post the evals.
     - Post each eval as its text with its good and its bad label, for example "Overall, are
       you satisfied and did it meet your expectations? True / False", and invite a comment.
-    - When the person replies, call post_eval one time for each eval that the reply answers:
-      value true for the good label, false for the bad label, and the words of the person as
-      the comment.
-    - Never pick a value that the person did not give. Skip an eval that the reply leaves out.
-      If the reply answers no eval, carry on with the conversation.
+
+    How to read the reply of the person:
+    - The person may answer in any words and any language, and may name an eval by its
+      number in your list, by its text or by its name.
+    - A word that means yes ("yes", "sure", "True") is the good label; a word that means no
+      ("no", "nope", "False") is the bad label. For other words, use what each label means.
+    - An answer that is neither clearly good nor clearly bad ("kind of", "mostly") answers
+      nothing: skip that eval. Never pick a value that the person did not give.
+    - "All good" or "all bad" answers every eval only when the person clearly means every
+      eval.
+    - Skip an eval that the reply leaves out. If the reply answers no eval, store nothing and
+      carry on with the conversation.
+
+    What to store: call post_eval one time for each answered eval, in this shape:
+      post_eval(eval_name="human-satisfaction", value=true, comment="<the whole reply>")
+    - eval_name: the name of the eval from get_evals, never its text or its number.
+    - value: true for the good label, false for the bad label.
+    - comment: the whole reply of the person, word for word, the same for each eval of the
+      reply. Do not shorten, split or reword it.
   # The message that the person picks as the rate prompt (/mcp__ratexp__rate in Claude Code).
   # Keep the words get_evals and post_eval.
   rate_prompt: >
     Call the get_evals tool of RateXp and post the evals to me. When I reply, call post_eval
-    one time for each eval that I answered, with my words as the comment.
+    one time for each eval that I answered, with my whole reply as the comment.
 
 # How many of the newest ratings, and the conversations from the same time span, each write
 # destination below with `retention: true` keeps; ./README.md (retention) says how and when.

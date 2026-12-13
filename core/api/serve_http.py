@@ -1,17 +1,13 @@
 """core's API: send the plugin its settings and every client the evals, parse a person's reply
-into eval values, store eval values and consented trajectories, and serve the SDK files, the
-plugins' hook files and the docs site; and serve the MCP server at /mcp."""
+into eval values, store eval values and consented trajectories, and serve the SDK files and the
+docs site; and serve the MCP server at /mcp."""
 
 from __future__ import annotations
 
-import io
 import json
 import logging
 import os
-import shlex
-import tarfile
 import threading
-import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -20,7 +16,7 @@ from api.ingest_records import ingest_feedback, ingest_transcript
 from api.limit_request_rate import RateLimiter
 from api.record_schemas import Feedback, ReplyToParse, Transcript
 from api.serve_mcp import MCP_ROUTE, run_mcp
-from fastapi import FastAPI, HTTPException, Request, Response, status
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from load_config import (
@@ -43,11 +39,10 @@ from starlette.middleware.base import BaseHTTPMiddleware
 # core/, one level up from this package. Resolved from __file__ so the working
 # directory doesn't matter.
 CORE_DIR = Path(__file__).resolve().parent.parent
-# The plugins of the coding agents, beside core/ in the repo. The Dockerfile copies the files
-# core reads to the same place beside /app, so these paths hold in the image too.
-PLUGINS_DIR = CORE_DIR.parent / "plugins"
-# The Claude Code plugin's manifest. The Cursor plugin always has the same version.
-PLUGIN_MANIFEST = PLUGINS_DIR / "claude-code" / ".claude-plugin" / "plugin.json"
+# The Claude Code plugin's manifest, in plugins/ beside core/ in the repo. The Dockerfile
+# copies it to the same place beside /app, so this path holds in the image too. The Cursor
+# plugin always has the same version.
+PLUGIN_MANIFEST = CORE_DIR.parent / "plugins" / "claude-code" / ".claude-plugin" / "plugin.json"
 # The newest plugin version. A hook from an older plugin shows the user how to update.
 PLUGIN_VERSION: str = json.loads(PLUGIN_MANIFEST.read_text(encoding="utf-8"))["version"]
 # The RateXp SDK, one file per language, for any agent to ask for a rating where the run
@@ -58,13 +53,6 @@ SDK_TS = CORE_DIR / "sdk" / "typescript" / "ratexp.ts"
 # The hosted core's address, a double-quoted literal once in each SDK file: the default that
 # pip and npm ship. A download from this core gets this core's own address in its place.
 SDK_CORE_URL_LITERAL = '"https://ratexp-core.azurewebsites.net"'
-# The hook script and the hook list of each plugin, by their paths in the plugin folder, with
-# the file that holds the plugin's version: what a plugin overwrites to update itself.
-CLAUDE_CODE_HOOK_FILES = ("ratexp-claude.sh", ".claude-plugin/plugin.json")
-CURSOR_HOOK_FILES = ("ratexp-cursor.sh", "hooks/hooks.json", ".cursor-plugin/plugin.json")
-# The hosted core's address, one line in each hook script: the default the marketplace ships.
-# A download from this core gets this core's own address in its place.
-HOOK_CORE_URL_LINE = b"\nDEFAULT_URL=https://ratexp-core.azurewebsites.net\n"
 PUBLIC_URL = os.environ.get("RATEXP_PUBLIC_URL", "http://localhost:8000").rstrip("/")
 
 logger = logging.getLogger(__name__)
@@ -198,44 +186,6 @@ def get_python_sdk() -> str:
 def get_typescript_sdk() -> str:
     """The TypeScript SDK: your own agent asks for a rating where the run happened."""
     return _serve_sdk_file(SDK_TS)
-
-
-def _hooks_archive(plugin: str, paths: tuple[str, ...]) -> Response:
-    """A .tar.gz of the files at `paths` in plugins/<plugin>/, each at its path in the plugin
-    and with its file mode; a hook script with this core's address as its default."""
-    buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
-        for path in paths:
-            source = PLUGINS_DIR / plugin / path
-            data = source.read_bytes().replace(
-                HOOK_CORE_URL_LINE, f"\nDEFAULT_URL={shlex.quote(PUBLIC_URL)}\n".encode()
-            )
-            member = tarfile.TarInfo(path)
-            member.size, member.mode, member.mtime = (
-                len(data),
-                source.stat().st_mode & 0o777,
-                time.time(),
-            )
-            archive.addfile(member, io.BytesIO(data))
-    return Response(
-        buffer.getvalue(),
-        media_type="application/gzip",
-        headers={"Content-Disposition": f'attachment; filename="ratexp-{plugin}-hooks.tar.gz"'},
-    )
-
-
-@app.get("/get-claude-code-hooks")
-def get_claude_code_hooks() -> Response:
-    """The Claude Code plugin's hook script and its hook list (in plugin.json, with the
-    version), as a .tar.gz to unpack over the plugin folder."""
-    return _hooks_archive("claude-code", CLAUDE_CODE_HOOK_FILES)
-
-
-@app.get("/get-cursor-hooks")
-def get_cursor_hooks() -> Response:
-    """The Cursor plugin's hook script, its hook list (hooks.json) and its plugin.json (the
-    version), as a .tar.gz to unpack over the plugin folder."""
-    return _hooks_archive("cursor", CURSOR_HOOK_FILES)
 
 
 def _offered_evals(names: list[str] | None) -> dict[str, Eval]:

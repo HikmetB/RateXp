@@ -102,14 +102,27 @@ async def post_eval(
             "of the reply. Do not shorten, split or reword the reply."
         ),
     ] = None,
+    skill_name: Annotated[
+        str | None,
+        Field(
+            description="The exact name of the skill whose run the person rates. Leave it out "
+            "when the person rates the whole session."
+        ),
+    ] = None,
 ) -> str:
     """Store the value that the person gave one eval. Call one time for each eval that the
     reply answers, never for an eval that the reply leaves out."""
     if eval_name not in EVALS:
         raise ToolError(f"unknown eval {eval_name!r}; use any of {list(EVALS)}")
+    if skill_name is not None and not _is_skill_name(skill_name):
+        raise ToolError(
+            f"{skill_name!r} is not a skill name: send the name as you loaded the skill "
+            "(letters, digits, _ : . -), or leave skill_name out for the whole session"
+        )
     record = Feedback(
         agent=_agent_of(ctx),
         session_id=(ctx.headers or {}).get("mcp-session-id"),
+        skill_name=skill_name,
         eval_name=eval_name,
         score=1 if value else 2,
         comment=comment,
@@ -121,6 +134,16 @@ async def post_eval(
     except WriteError as e:
         raise ToolError(f"RateXp stored nothing: {e}") from e
     return "stored"
+
+
+# The shape the Claude Code hook accepts (plugins/claude-code/ratexp-claude.sh,
+# skill_started), so the ratings of one skill from the MCP and from the plugin share a name.
+_SKILL_NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_:.-]{0,127}")
+
+
+def _is_skill_name(name: str) -> bool:
+    """RateXp's own rate command is no skill, as in the hook."""
+    return bool(_SKILL_NAME.fullmatch(name)) and name != "ratexp" and not name.startswith("ratexp:")
 
 
 def _agent_of(ctx: Context) -> str:

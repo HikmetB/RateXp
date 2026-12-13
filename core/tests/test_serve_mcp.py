@@ -81,7 +81,12 @@ def test_an_ai_app_sees_ratexp_its_instructions_two_tools_and_the_rate_prompt(ht
     assert mcp.init["instructions"] == MCP_INSTRUCTIONS, "config.yaml mcp.instructions"
     tools = {tool["name"]: tool for tool in mcp.request("tools/list")["tools"]}
     assert set(tools) == {"get_evals", "post_eval"}
-    assert set(tools["post_eval"]["inputSchema"]["properties"]) == {"eval_name", "value", "comment"}
+    assert set(tools["post_eval"]["inputSchema"]["properties"]) == {
+        "eval_name",
+        "value",
+        "comment",
+        "skill_name",
+    }
     for tool in tools.values():
         for name, field in tool["inputSchema"]["properties"].items():
             assert field.get("description"), f"the AI reads what to send as {tool['name']} {name}"
@@ -150,6 +155,27 @@ def test_two_posts_are_two_ratings(http, captured_writes):
     mcp.call("post_eval", eval_name="human-task-success", value=False)
     assert [r.agent for r in captured_writes] == ["mcp:claude-ai", "mcp:claude-ai"]
     assert len({r.request_id for r in captured_writes}) == 2
+
+
+@pytest.mark.parametrize("skill", ["poem-creator", "remotion:render", "v1.2_tool"])
+def test_post_eval_with_a_skill_name_is_a_skill_rating(http, captured_writes, skill):
+    """The same names the Claude Code hook accepts, so both ways in share a skill's rows."""
+    mcp = McpClient(http)
+    mcp.call("post_eval", eval_name="human-satisfaction", value=True, skill_name=skill)
+    [record] = captured_writes
+    assert record.skill_name == skill
+
+
+@pytest.mark.parametrize(
+    "skill", ["Poem Creator", "-poem", "poem/creator", "", "x" * 129, "ratexp", "ratexp:rate"]
+)
+def test_a_name_no_skill_has_is_an_error_and_stores_nothing(http, captured_writes, skill):
+    """RateXp's own rate command is no skill, as in the hook."""
+    mcp = McpClient(http)
+    result = mcp.call("post_eval", eval_name="human-satisfaction", value=True, skill_name=skill)
+    assert result["isError"] is True
+    assert "not a skill name" in result["content"][0]["text"]
+    assert captured_writes == []
 
 
 def test_an_unknown_eval_is_an_error_that_names_the_known_ones(http, captured_writes):

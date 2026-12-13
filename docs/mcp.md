@@ -22,6 +22,9 @@ sequenceDiagram
     A->>C: get_evals
     C-->>A: The evals: the text and the two labels of each eval
     A->>P: Post the evals
+    opt A skill ran in the session
+        A->>P: Also ask: rate the last skill run, the whole session, or both?
+    end
     P->>A: Reply in own words
     A->>C: post_eval, one time for each answered eval
     C-->>A: stored
@@ -47,11 +50,12 @@ See [Anyone](../README.md#or-anyone-connects-the-ratexp-mcp-to-their-ai-app) in 
 | Name | Kind | What the name does |
 |---|---|---|
 | `get_evals` | Tool | Gives the evals, the default eval first: the text of each eval, its good label and its bad label, and what each label means. With `end_of_task` true, core gives the evals after about one in five finished tasks (`default_survey_every`), and no evals the other times. |
-| `post_eval` | Tool | Stores the value that the person gave one eval: `true` for the good label, `false` for the bad label, and the whole reply of the person as the comment. |
+| `post_eval` | Tool | Stores the value that the person gave one eval: `true` for the good label, `false` for the bad label, and the whole reply of the person as the comment. With `skill_name`, the rating is for the run of that skill. |
 | `rate` | Prompt | Asks the AI to post the evals, and to store the value of each eval that the reply answers. In Claude Code, type `/mcp__ratexp__rate`. The words are `mcp.rate_prompt` in `core/config.yaml`. |
 
-- **Instructions:** core also tells the AI of the app when to offer the evals, and to store
-  only the values that the person gave. The words are `mcp.instructions` in
+- **Instructions:** core also tells the AI of the app when to offer the evals, what to rate
+  after a skill ran, and to store only the values that the person gave. The words are
+  `mcp.instructions` in
   `core/config.yaml`. See [core](../core/README.md#config-every-key-in-configyaml).
 - **The AI reads the reply:** The AI of the app sets `true` or `false` from the words of the
   person. By the rules in `mcp.instructions`, an unclear answer ("kind of") stores nothing.
@@ -63,9 +67,13 @@ See [Anyone](../README.md#or-anyone-connects-the-ratexp-mcp-to-their-ai-app) in 
 - **Agent:** `mcp:<app>`: the name that the AI app sends, in lower case with dashes, for
   example `mcp:claude-code` or `mcp:visual-studio-code`. Thus, the dashboards show each app
   apart from the plugin.
-- **Session:** Each rating is a session rating with no skill. An app that keeps an MCP session
-  gives the same session ID to each rating of the session. For an app without an MCP session,
-  core gives each rating its own session ID.
+- **Skill or session:** After a skill ran, the AI of the app asks the person what to rate: the
+  last run of the skill, the whole session, or both. A skill rating has the name of the skill.
+  The dashboards show the rating as a skill rating, without the conversation of the skill run.
+- **Skill name:** core stores the name of a skill only with letters, digits and `_ : . -`, at
+  most 128 characters, as the plugin does. core refuses `ratexp` and `ratexp:<name>`.
+- **Session:** An app that keeps an MCP session gives the same session ID to each rating of
+  the session. For an app without an MCP session, core gives each rating its own session ID.
 - **Labels:** core labels each rating from its comment, as core labels every rating.
 - **Rate limit:** core counts the requests of each MCP session apart. An app without an MCP
   session counts with the other requests from its address.

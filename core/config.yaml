@@ -84,9 +84,11 @@ mcp:
   # The text that core sends to each AI app (Claude, ChatGPT, ...) when the app connects.
   # The AI of the app follows the text to:
   #   - offer the evals: after about one in five finished tasks, or when the person asks;
+  #   - after a skill ran, also ask what to rate: the last skill run, the whole session, or both;
   #   - store each answered eval with post_eval, and skip an unclear answer.
   # What goes into each field of post_eval is in the tool descriptions in api/serve_mcp.py,
-  # which every AI app reads. core checks only that the eval name exists.
+  # which every AI app reads. core checks only that the eval name exists and that the skill
+  # name has the shape of a skill name.
   # You can reword the text, for example into another language. Keep the words get_evals,
   # end_of_task and post_eval: they are the names of the tools of RateXp, and core does not
   # start without them.
@@ -97,10 +99,14 @@ mcp:
     - When you finish a task, call get_evals with end_of_task true. Post the evals to the
       person only when the answer has ask true.
     - When the person asks to rate, or runs the rate prompt, call get_evals and post the evals.
+    - If a skill ran in this session, ask before you post the evals: rate the last run of that
+      skill (name it), the whole session, or both? Do not ask when the person already said
+      what to rate. The rate prompt of RateXp is no skill.
     - Post each eval as its text with its good and its bad label, and invite a comment.
-    - Store each answered eval with post_eval. Skip an eval that the reply leaves out or
-      answers neither clearly good nor clearly bad ("kind of", "mostly"): never pick a
-      value that the person did not give.
+    - Store each answered eval with post_eval: with skill_name for the skill run, without
+      skill_name for the whole session, and one call for each when the person rates both.
+      Skip an eval that the reply leaves out or answers neither clearly good nor clearly bad
+      ("kind of", "mostly"): never pick a value that the person did not give.
   # The message that the person picks as the rate prompt (/mcp__ratexp__rate in Claude Code).
   # Keep the words get_evals and post_eval.
   rate_prompt: >

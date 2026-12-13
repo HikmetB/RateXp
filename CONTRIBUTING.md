@@ -165,8 +165,8 @@ deployed systems: one against a deployed stack, and one with the real agents on 
       `test_azure_live.py` unless you opt in (see below).
     - **`test_agents_production.py`:** The real `claude` and `cursor-agent` CLIs in a scratch
       project, on production, each with the RateXp plugin loaded for the session: the hooks,
-      the `/ratexp:rate` question, and a rating and its trajectory on the dashboard. pytest
-      skips `test_agents_production.py` unless you opt in (see below).
+      the eval that `/ratexp:rate` asks, and a rating and its trajectory on the dashboard.
+      pytest skips `test_agents_production.py` unless you opt in (see below).
   - **Stack URLs:** The tests read `RATEXP_CORE_URL` and `RATEXP_APP_URL`. The defaults are the
     compose ports `8000` and `8001`. Thus, the stack does not have to be local.
   - **No stack:** If core or the RateXp app does not answer, the tests skip with a hint. The

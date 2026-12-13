@@ -117,7 +117,7 @@ startup with an error.
 | `sdk.reply_prompt` | The prompt of the AI model that reads each reply. core adds one line for each eval on offer at the end of the prompt: the name, the text, and the meaning of each label. | |
 | `mcp` | The MCP server at `/mcp`, for AI apps without the RateXp plugin. See [MCP](../docs/mcp.md). | |
 | `mcp.enabled` | Switches the MCP server on or off. When `enabled` is false, core answers `404` at `/mcp`. | |
-| `mcp.instructions` | What core tells each AI app about RateXp when the app connects: when to offer the evals, and how to store the values. | |
+| `mcp.instructions` | What core tells each AI app about RateXp when the app connects: when to offer the evals, and which values to store. | |
 | `mcp.rate_prompt` | The message that the person picks as the rate prompt of the MCP (`/mcp__ratexp__rate` in Claude Code). | |
 | `retention` | How many of the newest ratings a destination keeps. | |
 | `retention.keep_newest` | The number of the newest ratings that each destination keeps when the `retention` switch of the destination is on. | |

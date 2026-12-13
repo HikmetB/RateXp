@@ -84,42 +84,23 @@ mcp:
   # The text that core sends to each AI app (Claude, ChatGPT, ...) when the app connects.
   # The AI of the app follows the text to:
   #   - offer the evals: after about one in five finished tasks, or when the person asks;
-  #   - read the reply of the person: yes is the good label, no is the bad label, and an
-  #     unclear answer is skipped;
-  #   - store each answered eval with post_eval, with the whole reply as the comment.
-  # core stores what the AI sends and does not check it: this text is all that guides the AI.
+  #   - store each answered eval with post_eval, and skip an unclear answer.
+  # What goes into each field of post_eval is in the tool descriptions in api/serve_mcp.py,
+  # which every AI app reads. core checks only that the eval name exists.
   # You can reword the text, for example into another language. Keep the words get_evals,
   # end_of_task and post_eval: they are the names of the tools of RateXp, and core does not
   # start without them.
   instructions: |
     RateXp collects human evals: the person you work for rates your work on a few evals.
-    Each eval has a text and two values, a good one and a bad one. Call them evals, never
-    questions.
+    Call them evals, never questions.
 
     - When you finish a task, call get_evals with end_of_task true. Post the evals to the
       person only when the answer has ask true.
     - When the person asks to rate, or runs the rate prompt, call get_evals and post the evals.
-    - Post each eval as its text with its good and its bad label, for example "Overall, are
-      you satisfied and did it meet your expectations? True / False", and invite a comment.
-
-    How to read the reply of the person:
-    - The person may answer in any words and any language, and may name an eval by its
-      number in your list, by its text or by its name.
-    - A word that means yes ("yes", "sure", "True") is the good label; a word that means no
-      ("no", "nope", "False") is the bad label. For other words, use what each label means.
-    - An answer that is neither clearly good nor clearly bad ("kind of", "mostly") answers
-      nothing: skip that eval. Never pick a value that the person did not give.
-    - "All good" or "all bad" answers every eval only when the person clearly means every
-      eval.
-    - Skip an eval that the reply leaves out. If the reply answers no eval, store nothing and
-      carry on with the conversation.
-
-    What to store: call post_eval one time for each answered eval, in this shape:
-      post_eval(eval_name="human-satisfaction", value=true, comment="<the whole reply>")
-    - eval_name: the name of the eval from get_evals, never its text or its number.
-    - value: true for the good label, false for the bad label.
-    - comment: the whole reply of the person, word for word, the same for each eval of the
-      reply. Do not shorten, split or reword it.
+    - Post each eval as its text with its good and its bad label, and invite a comment.
+    - Store each answered eval with post_eval. Skip an eval that the reply leaves out or
+      answers neither clearly good nor clearly bad ("kind of", "mostly"): never pick a
+      value that the person did not give.
   # The message that the person picks as the rate prompt (/mcp__ratexp__rate in Claude Code).
   # Keep the words get_evals and post_eval.
   rate_prompt: >

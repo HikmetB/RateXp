@@ -16,7 +16,7 @@ import random
 import re
 import uuid
 from contextlib import asynccontextmanager
-from typing import TypedDict
+from typing import Annotated, TypedDict
 
 from anyio import to_thread
 from api.ingest_records import ingest_feedback
@@ -33,6 +33,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from modules.write.dispatch_to_adapters import WriteError
+from pydantic import Field
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 
@@ -54,15 +55,22 @@ class EvalsToPost(TypedDict):
     evals: list[EvalToPost]
 
 
+# The docstring and the Field descriptions of each tool are what the AI of the app reads.
 @server.tool()
-def get_evals(end_of_task: bool = False) -> EvalsToPost:
-    """The evals to post to the person, the default eval first: each with its text, its good
-    and its bad label, and what each label means.
-
-    end_of_task: true when you finished a task and offer the evals on your own. core then
-    rolls a dice: about 1 in default_survey_every tasks gets ask true, the others ask false
-    and no evals. False when the person asked to rate: ask is always true.
-    """
+def get_evals(
+    end_of_task: Annotated[
+        bool,
+        Field(
+            description="true when you finished a task and offer the evals on your own; "
+            "false when the person asked to rate."
+        ),
+    ] = False,
+) -> EvalsToPost:
+    """The evals to post to the person, the default eval first: each with its name, its text,
+    its good and its bad label, and what each label means. Post the evals only when ask is
+    true."""
+    # About 1 in default_survey_every finished tasks gets ask true, as with the plugin's
+    # surveys; the others get ask false and no evals. A person who asks always gets the evals.
     ask = not end_of_task or random.randrange(DEFAULT_SURVEY_EVERY) == 0
     return {"ask": ask, "evals": _evals_default_first() if ask else []}
 
@@ -78,11 +86,25 @@ def _evals_default_first() -> list[EvalToPost]:
 
 
 @server.tool()
-async def post_eval(eval_name: str, value: bool, ctx: Context, comment: str | None = None) -> str:
-    """Store the value that the person gave one eval: value true for the eval's good label,
-    false for its bad label. comment: the whole reply of the person, word for word. Call once
-    for each eval that the person answered, never for an eval that the person left out.
-    """
+async def post_eval(
+    eval_name: Annotated[
+        str,
+        Field(description="The name of the eval from get_evals, never its text or its number."),
+    ],
+    value: Annotated[
+        bool, Field(description="true for the good label of the eval, false for its bad label.")
+    ],
+    ctx: Context,
+    comment: Annotated[
+        str | None,
+        Field(
+            description="The whole reply of the person, word for word, the same for each eval "
+            "of the reply. Do not shorten, split or reword the reply."
+        ),
+    ] = None,
+) -> str:
+    """Store the value that the person gave one eval. Call one time for each eval that the
+    reply answers, never for an eval that the reply leaves out."""
     if eval_name not in EVALS:
         raise ToolError(f"unknown eval {eval_name!r}; use any of {list(EVALS)}")
     record = Feedback(

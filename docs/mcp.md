@@ -54,7 +54,7 @@ See [Anyone](../README.md#or-anyone-connects-the-ratexp-mcp-to-their-ai-app) in 
   only the values that the person gave. The words are `mcp.instructions` in
   `core/config.yaml`. See [core](../core/README.md#config-every-key-in-configyaml).
 - **The AI reads the reply:** The AI of the app sets `true` or `false` from the words of the
-  person, by the rules in `mcp.instructions`. An unclear answer ("kind of") stores nothing.
+  person. By the rules in `mcp.instructions`, an unclear answer ("kind of") stores nothing.
   The whole reply goes along as the comment of each eval, so the dashboards show what the
   person wrote.
 

@@ -82,6 +82,9 @@ def test_an_ai_app_sees_ratexp_its_instructions_two_tools_and_the_rate_prompt(ht
     tools = {tool["name"]: tool for tool in mcp.request("tools/list")["tools"]}
     assert set(tools) == {"get_evals", "post_eval"}
     assert set(tools["post_eval"]["inputSchema"]["properties"]) == {"eval_name", "value", "comment"}
+    for tool in tools.values():
+        for name, field in tool["inputSchema"]["properties"].items():
+            assert field.get("description"), f"the AI reads what to send as {tool['name']} {name}"
     assert [prompt["name"] for prompt in mcp.request("prompts/list")["prompts"]] == ["rate"]
 
 

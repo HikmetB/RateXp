@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,7 +14,12 @@ from api.build_trajectory import jsonl_to_atif
 from api.ingest_records import ingest_feedback, ingest_transcript
 from api.limit_request_rate import RateLimiter
 from api.record_schemas import Feedback, ReplyToParse, Transcript
-from api.serve_mcp import MCP_ROUTE, run_mcp
+from api.serve_mcp import (
+    MCP_ROUTE,
+    UnknownUploadToken,
+    ingest_uploaded_session_file,
+    run_mcp,
+)
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -24,6 +28,7 @@ from load_config import (
     DEFAULT_SURVEY_EVERY,
     EVALS,
     MAX_BODY_BYTES,
+    PUBLIC_URL,
     RATE_LIMIT_PER_MINUTE,
     Eval,
 )
@@ -53,7 +58,6 @@ SDK_TS = CORE_DIR / "sdk" / "typescript" / "ratexp.ts"
 # The hosted core's address, a double-quoted literal once in each SDK file: the default that
 # pip and npm ship. A download from this core gets this core's own address in its place.
 SDK_CORE_URL_LITERAL = '"https://ratexp-core.azurewebsites.net"'
-PUBLIC_URL = os.environ.get("RATEXP_PUBLIC_URL", "http://localhost:8000").rstrip("/")
 
 logger = logging.getLogger(__name__)
 
@@ -252,8 +256,11 @@ async def post_eval(request: Request) -> dict[str, str]:
 async def post_trajectory(request: Request) -> dict[str, str]:
     """Store a consented trajectory supplied as raw JSONL, a message list or an ATIF object.
     The eval value's score and comment may come along: core labels the conversation with
-    them, and stores neither on the trajectory."""
+    them, and stores neither on the trajectory. With an upload_token, the transcript is the
+    session file that the upload command of the MCP's post_trajectory sends."""
     data = await _read_body(request)
+    if "upload_token" in data:
+        return await _store_uploaded_session_file(str(data["upload_token"]), data.get("transcript"))
     raw = data.pop("transcript", None)
     messages = data.pop("messages", None)
     session_id = str(data.get("session_id") or "") or None
@@ -276,6 +283,23 @@ async def post_trajectory(request: Request) -> dict[str, str]:
     # upload is a 502; nothing accepting it is a 503. The rating is already safe.
     try:
         await run_in_threadpool(ingest_transcript, record)
+    except WriteError as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from e
+    except Exception as e:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"transcript ingest failed: {e!r}") from e
+    return {"status": "stored"}
+
+
+async def _store_uploaded_session_file(upload_token: str, session_file) -> dict[str, str]:
+    """403 for an unknown upload token, 422 for a file without the rating."""
+    if not str(session_file or "").strip():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "empty transcript")
+    try:
+        await run_in_threadpool(ingest_uploaded_session_file, upload_token, str(session_file))
+    except UnknownUploadToken as e:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e)) from e
     except WriteError as e:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e)) from e
     except Exception as e:

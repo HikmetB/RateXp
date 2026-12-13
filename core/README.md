@@ -117,7 +117,8 @@ startup with an error.
 | `sdk.reply_prompt` | The prompt of the AI model that reads each reply. core adds one line for each eval on offer at the end of the prompt: the name, the text, and the meaning of each label. | |
 | `mcp` | The MCP server at `/mcp`, for AI apps without the RateXp plugin. See [MCP](../docs/mcp.md). | |
 | `mcp.enabled` | Switches the MCP server on or off. When `enabled` is false, core answers `404` at `/mcp`. | |
-| `mcp.instructions` | What core tells each AI app about RateXp when the app connects: when to offer the evals, what to rate after a skill ran, and which values to store. | |
+| `mcp.trajectories` | Switches the conversations of the MCP on or off. When `trajectories` is false, the AI of the app does not ask to store the conversation, and `post_trajectory` stores nothing. See [MCP](../docs/mcp.md#the-conversation-stored-after-a-yes). | |
+| `mcp.instructions` | What core tells each AI app about RateXp when the app connects: when to offer the evals, what to rate after a skill ran, which values to store, and when to store the conversation. | |
 | `mcp.rate_prompt` | The message that the person picks as the rate prompt of the MCP (`/mcp__ratexp__rate` in Claude Code). | |
 | `retention` | How many of the newest ratings a destination keeps. | |
 | `retention.keep_newest` | The number of the newest ratings that each destination keeps when the `retention` switch of the destination is on. | |
@@ -183,7 +184,7 @@ startup with an error.
   language, change the texts and labels of the evals. `reply_prompt` can stay in
   English.
 - **`mcp.instructions` and `mcp.rate_prompt`, Words to keep:** `get_evals` and `post_eval`,
-  and `end_of_task` in `instructions`. The AI calls the tools of RateXp by these names. core
+  and `end_of_task` and `post_trajectory` in `instructions`. The AI calls the tools of RateXp by these names. core
   does not start when one is missing. Each text is at most 4,000 characters.
 - **`retention`, Deletion:** The destination also keeps the conversations from the same time
   span, and deletes the older ratings and conversations permanently, one time each hour.
@@ -201,7 +202,7 @@ startup with an error.
 | Variable | What the variable does |
 |---|---|
 | `DATABASE_URL` / `RATEXP_DB_AUTH` | The PostgreSQL database that `app_be_psql` writes to, and how core authenticates: `password` on your machine, `entra` (Managed Identity) on Azure. |
-| `RATEXP_PUBLIC_URL` | The address that core writes into the SDK files that core serves for download. With the address, a downloaded SDK file sends the ratings back to the correct core. |
+| `RATEXP_PUBLIC_URL` | The address that core writes into the SDK files that core serves for download, and into the upload command of the MCP. With the address, a downloaded SDK file sends the ratings, and the upload command sends the session file, back to the correct core. |
 | `RATEXP_REDACTION_PROVIDER` | Overrides `redaction.provider` for one deployment. |
 | `AZURE_OPENAI_ENDPOINT` | The Azure OpenAI account of the AI model (`model` in `config.yaml`). If `AZURE_OPENAI_ENDPOINT` is not set, core does not label ratings and conversations, and does not read SDK replies. Do not set `AZURE_OPENAI_ENDPOINT` under compose, because the container has no Azure identity to call the account. |
 | `DT_TENANT_URL` / `DT_ACCESS_TOKEN`, `CUSTOM_PSQL_DSN`, `CUSTOM_DT_TENANT_URL` / `CUSTOM_DT_TOKEN`, `BLUEBOX_OTLP_ENDPOINT` / `BLUEBOX_OTLP_TOKEN`, `PHOENIX_COLLECTOR_ENDPOINT` / `PHOENIX_API_KEY` / `PHOENIX_PROJECT_NAME` | One group for each destination. `config.yaml` names each variable, but never holds the value. If a destination has no value, core skips the destination with a warning and does not fail. |

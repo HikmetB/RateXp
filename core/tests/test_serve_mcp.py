@@ -1,6 +1,8 @@
-"""The MCP server at /mcp: what an AI app without the plugin sees (the instructions, two
-tools, the rate prompt), the dice of get_evals, what post_eval stores, the mcp.enabled
-switch and the rate limit of each MCP session.
+"""The MCP server at /mcp: what an AI app without the plugin sees (the instructions, three
+tools, the rate prompt), the dice of get_evals, what post_eval stores, the conversation that
+post_trajectory stores (written out by the AI, or uploaded as a session file to
+/post-trajectory), the mcp.enabled and mcp.trajectories switches and the rate limit of each MCP
+session.
 
 Each test speaks MCP's JSON-RPC over core's real HTTP stack. `captured_writes` and
 `no_destination_accepts` come from conftest.py.
@@ -8,12 +10,17 @@ Each test speaks MCP's JSON-RPC over core's real HTTP stack. `captured_writes` a
 
 from __future__ import annotations
 
+import json
+import re
+import subprocess
+
 import pytest
 from api import serve_http, serve_mcp
 from api.limit_request_rate import RateLimiter
-from api.record_schemas import Feedback
+from api.record_schemas import Feedback, Transcript
 from fastapi.testclient import TestClient
 from load_config import DEFAULT_SURVEY_EVAL, EVALS, MCP_INSTRUCTIONS
+from modules.redaction import redact_trajectory
 
 HEADERS = {"accept": "application/json, text/event-stream", "content-type": "application/json"}
 
@@ -75,17 +82,22 @@ def http(monkeypatch, captured_writes):
         yield http
 
 
-def test_an_ai_app_sees_ratexp_its_instructions_two_tools_and_the_rate_prompt(http):
+def test_an_ai_app_sees_ratexp_its_instructions_three_tools_and_the_rate_prompt(http):
     mcp = McpClient(http)
     assert mcp.init["serverInfo"]["name"] == "ratexp"
     assert mcp.init["instructions"] == MCP_INSTRUCTIONS, "config.yaml mcp.instructions"
     tools = {tool["name"]: tool for tool in mcp.request("tools/list")["tools"]}
-    assert set(tools) == {"get_evals", "post_eval"}
+    assert set(tools) == {"get_evals", "post_eval", "post_trajectory"}
     assert set(tools["post_eval"]["inputSchema"]["properties"]) == {
         "eval_name",
         "value",
         "comment",
         "skill_name",
+    }
+    assert set(tools["post_trajectory"]["inputSchema"]["properties"]) == {
+        "request_ids",
+        "messages",
+        "skill_start",
     }
     for tool in tools.values():
         for name, field in tool["inputSchema"]["properties"].items():
@@ -146,7 +158,8 @@ def test_post_eval_stores_the_value_with_the_apps_name_and_the_mcp_session(
         "yes, but slow",
     )
     assert record.session_id == mcp.session_id
-    assert record.skill_name is None and record.request_id
+    assert record.skill_name is None
+    assert result["structuredContent"] == {"status": "stored", "request_id": record.request_id}
 
 
 def test_two_posts_are_two_ratings(http, captured_writes):
@@ -257,3 +270,324 @@ def test_a_client_without_sessions_rates_too_and_each_rating_gets_its_own_sessio
         ("mcp:claude-code", 2),
     ]
     assert len({r.session_id for r in captured_writes}) == 2
+
+
+# The conversation: get_evals asks for consent, post_trajectory stores it with the ratings.
+
+
+@pytest.mark.parametrize("masking, says_masked", [(True, True), (False, False)])
+def test_get_evals_asks_to_store_the_conversation_and_says_masked_only_while_masking_runs(
+    http, monkeypatch, masking, says_masked
+):
+    monkeypatch.setattr(redact_trajectory, "REDACTION_ENABLED", masking)
+    consent = McpClient(http).call("get_evals")["structuredContent"]["trajectory_consent"]
+    assert consent.startswith("Store this conversation with your ratings?")
+    assert ("Personal data is masked" in consent) is says_masked
+
+
+def test_no_consent_without_evals_or_with_mcp_trajectories_off(http, monkeypatch):
+    monkeypatch.setattr(serve_mcp.random, "randrange", lambda n: 1)
+    mcp = McpClient(http)
+    assert (
+        mcp.call("get_evals", end_of_task=True)["structuredContent"]["trajectory_consent"] is None
+    )
+    monkeypatch.setattr(serve_mcp, "MCP_TRAJECTORIES", False)
+    assert mcp.call("get_evals")["structuredContent"]["trajectory_consent"] is None
+
+
+def _rate(mcp: McpClient, **rating) -> str:
+    """post_eval one rating, as the AI does after the person's reply; its request_id."""
+    result = mcp.call("post_eval", eval_name="human-satisfaction", value=True, **rating)
+    assert result["isError"] is False, result
+    return result["structuredContent"]["request_id"]
+
+
+# A chat app's AI writes the conversation out. The skill run starts at message 2 and ends
+# where the person speaks after the AI's answer: "Which mood?" asks, so "Fun" is in the run.
+WRITTEN = [
+    {"role": "user", "content": "Write a poem about rain."},
+    {"role": "assistant", "content": "", "tool_name": "Skill", "tool_input": '{"skill": "poem"}'},
+    {"role": "tool", "content": "Launching skill: poem"},
+    {"role": "assistant", "content": "Which mood?"},
+    {"role": "user", "content": "Fun"},
+    {"role": "assistant", "content": "Puddle Party"},
+    {"role": "user", "content": "Now a haiku about snow."},
+    {"role": "assistant", "content": "Snow haiku"},
+]
+
+
+def _texts(atif: dict) -> list[str]:
+    return [
+        step.get("message") or step.get("observation") or step["tool_calls"][0]["name"]
+        for step in atif["steps"]
+    ]
+
+
+def test_written_messages_are_stored_with_each_rating_and_a_skill_rating_gets_its_run(
+    http, captured_writes
+):
+    mcp = McpClient(http, client_name="claude-ai")
+    skill = _rate(mcp, skill_name="poem", comment="both: good, store it")
+    session = _rate(mcp, comment="both: good, store it")
+    result = mcp.call(
+        "post_trajectory", request_ids=[skill, session], messages=WRITTEN, skill_start=2
+    )
+    assert result["isError"] is False, result
+    trajectories = [r for r in captured_writes if isinstance(r, Transcript)]
+    assert [t.request_id for t in trajectories] == [skill, session], "linked to each rating"
+    assert [(t.agent, t.skill_name, t.score) for t in trajectories] == [
+        ("mcp:claude-ai", "poem", 1),
+        ("mcp:claude-ai", None, 1),
+    ]
+    assert _texts(trajectories[0].atif) == [
+        "Skill",
+        "Launching skill: poem",
+        "Which mood?",
+        "Fun",
+        "Puddle Party",
+    ]
+    assert _texts(trajectories[1].atif) == [
+        "Write a poem about rain.",
+        "Skill",
+        "Launching skill: poem",
+        "Which mood?",
+        "Fun",
+        "Puddle Party",
+        "Now a haiku about snow.",
+        "Snow haiku",
+    ]
+
+
+@pytest.mark.parametrize(
+    "arguments, complaint",
+    [
+        ({"request_ids": ["no-such-rating"], "messages": WRITTEN}, "unknown request_id"),
+        ({"request_ids": [], "messages": WRITTEN}, "unknown request_id"),
+        ({"messages": WRITTEN}, "send skill_start"),
+        ({"messages": WRITTEN, "skill_start": 9}, "skill_start must be"),
+    ],
+    ids=["unknown rating", "no rating", "skill without start", "start too late"],
+)
+def test_post_trajectory_that_core_cannot_place_is_an_error_and_stores_nothing(
+    http, captured_writes, arguments, complaint
+):
+    mcp = McpClient(http)
+    arguments = {"request_ids": [_rate(mcp, skill_name="poem")], **arguments}
+    result = mcp.call("post_trajectory", **arguments)
+    assert result["isError"] is True
+    assert complaint in result["content"][0]["text"]
+    assert not [r for r in captured_writes if isinstance(r, Transcript)]
+
+
+def test_with_mcp_trajectories_off_post_trajectory_stores_nothing(
+    http, captured_writes, monkeypatch
+):
+    monkeypatch.setattr(serve_mcp, "MCP_TRAJECTORIES", False)
+    mcp = McpClient(http)
+    result = mcp.call("post_trajectory", request_ids=[_rate(mcp)], messages=WRITTEN)
+    assert result["isError"] is True
+    assert "mcp.trajectories is off" in result["content"][0]["text"]
+    assert not [r for r in captured_writes if isinstance(r, Transcript)]
+
+
+def _upload_command(mcp: McpClient, request_ids: list[str]) -> str:
+    result = mcp.call("post_trajectory", request_ids=request_ids)
+    assert result["isError"] is False, result
+    return result["content"][0]["text"]
+
+
+def _token(command: str) -> str:
+    return re.search(r"upload_token=(\S+)", command).group(1)
+
+
+def _upload(http: TestClient, token: str, session_file: str):
+    return http.post(
+        "/post-trajectory",
+        files={"upload_token": (None, token), "transcript": (None, session_file)},
+    )
+
+
+@pytest.mark.parametrize(
+    "variable, session_file",
+    [
+        ("CLAUDE_CODE_SESSION_ID", ".claude/projects/-home-me-app/{id}.jsonl"),
+        (
+            "CURSOR_CONVERSATION_ID",
+            ".cursor/projects/home-me-app/agent-transcripts/{id}/{id}.jsonl",
+        ),
+    ],
+    ids=["Claude Code", "Cursor CLI"],
+)
+def test_the_upload_command_sends_the_session_file_that_the_agent_names(
+    http, tmp_path, monkeypatch, variable, session_file
+):
+    """The command runs in the agent's shell: the agent puts its session's ID there."""
+    monkeypatch.setattr(serve_mcp, "PUBLIC_URL", "https://core.example")
+    mcp = McpClient(http, client_name="claude-code")
+    command = _upload_command(mcp, [_rate(mcp)])
+    path = tmp_path / session_file.format(id="abc-123")
+    path.parent.mkdir(parents=True)
+    path.write_text("{}\n")
+    # A curl that only prints what it would send.
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "curl").write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+    (tmp_path / "bin" / "curl").chmod(0o755)
+    env = {"HOME": str(tmp_path), "PATH": f"{tmp_path / 'bin'}:/usr/bin:/bin"}
+
+    sent = subprocess.run(
+        ["bash", "-c", command], env={**env, variable: "abc-123"}, capture_output=True, text=True
+    )
+    assert sent.returncode == 0, sent.stderr
+    arguments = sent.stdout.splitlines()
+    assert f"upload_token={_token(command)}" in arguments
+    assert f"transcript=<{path}" in arguments
+    assert "https://core.example/post-trajectory" in arguments
+
+    nothing = subprocess.run(["bash", "-c", command], env=env, capture_output=True, text=True)
+    assert nothing.returncode != 0, "no session ID: no upload, so the AI writes it out"
+    assert nothing.stdout == ""
+
+
+def _claude(kind: str, content, **extra) -> dict:
+    return {"type": kind, "message": {"role": kind, "content": content}, **extra}
+
+
+def _call(call_id: str, name: str, **arguments) -> dict:
+    return {"type": "tool_use", "id": call_id, "name": name, "input": arguments}
+
+
+def _result(call_id: str, content: str) -> dict:
+    return {"type": "tool_result", "tool_use_id": call_id, "content": content}
+
+
+def _claude_code_session(request_ids: list[str]) -> str:
+    """A Claude Code session file at the moment the upload command runs: a skill run, more
+    work, an earlier rating, then the rating being stored, with RateXp's calls in between."""
+    lines = [
+        {"type": "permission-mode", "permissionMode": "default"},
+        _claude("user", "Write a poem about rain."),
+        _claude("assistant", [_call("t1", "Skill", skill="poem")]),
+        _claude("user", [_result("t1", "Launching skill: poem")]),
+        _claude("user", [{"type": "text", "text": "Base directory for this skill"}], isMeta=True),
+        _claude("assistant", [{"type": "text", "text": "Which mood?"}]),
+        _claude("user", "Fun"),
+        _claude("assistant", [{"type": "text", "text": "Puddle Party"}]),
+        _claude("assistant", [_call("t2", "mcp__ratexp__get_evals", end_of_task=True)]),
+        _claude("user", [_result("t2", '{"ask":false,"evals":[]}')]),
+        _claude("user", "Now a haiku about snow."),
+        _claude("assistant", [{"type": "text", "text": "Snow haiku"}]),
+        # An earlier rating, without get_evals.
+        _claude("user", "rate the haiku: good"),
+        _claude("assistant", [_call("t3", "mcp__ratexp__post_eval", eval_name="x", value=True)]),
+        _claude("user", [_result("t3", '{"status":"stored","request_id":"old"}')]),
+        _claude("assistant", [{"type": "text", "text": "Stored."}]),
+        # The rating being stored: the rate prompt, the evals, the reply, the calls.
+        _claude("user", "<command-name>/mcp__ratexp__rate</command-name>"),
+        _claude("user", [{"type": "text", "text": "Call get_evals ..."}], isMeta=True),
+        _claude("assistant", [_call("t4", "mcp__ratexp__get_evals")]),
+        _claude("user", [_result("t4", '{"ask":true,"evals":[]}')]),
+        _claude("assistant", [{"type": "text", "text": "1. Satisfied? True / False"}]),
+        _claude("user", "both: true, store it"),
+        *(
+            line
+            for n, request_id in enumerate(request_ids)
+            for line in (
+                _claude("assistant", [_call(f"p{n}", "mcp__ratexp__post_eval", value=True)]),
+                _claude("user", [_result(f"p{n}", json.dumps({"request_id": request_id}))]),
+            )
+        ),
+        _claude("assistant", [_call("t5", "mcp__ratexp__post_trajectory")]),
+        _claude("user", [_result("t5", "f=$(ls ...) && curl ...")]),
+        _claude("assistant", [_call("t6", "Bash", command="f=$(ls ...) && curl ...")]),
+    ]
+    return "\n".join(json.dumps(line) for line in lines) + "\n"
+
+
+def test_an_uploaded_session_file_stores_what_each_rating_covers_one_time(http, captured_writes):
+    mcp = McpClient(http, client_name="claude-code")
+    skill = _rate(mcp, skill_name="poem", comment="both: true, store it")
+    session = _rate(mcp, comment="both: true, store it")
+    token = _token(_upload_command(mcp, [skill, session]))
+    session_file = _claude_code_session([skill, session])
+
+    assert _upload(http, token, session_file).status_code == 201
+    trajectories = [r for r in captured_writes if isinstance(r, Transcript)]
+    assert [(t.request_id, t.skill_name) for t in trajectories] == [
+        (skill, "poem"),
+        (session, None),
+    ]
+    assert _texts(trajectories[0].atif) == [
+        "Skill",
+        "Launching skill: poem",
+        "Base directory for this skill",
+        "Which mood?",
+        "Fun",
+        "Puddle Party",
+    ]
+    assert _texts(trajectories[1].atif) == [
+        "Write a poem about rain.",
+        "Skill",
+        "Launching skill: poem",
+        "Base directory for this skill",
+        "Which mood?",
+        "Fun",
+        "Puddle Party",
+        "Now a haiku about snow.",
+        "Snow haiku",
+    ], "without RateXp's calls, the earlier rating and the rating being stored"
+
+    used = _upload(http, token, session_file)
+    assert used.status_code == 403 and "call post_trajectory again" in used.text
+    assert len([r for r in captured_writes if isinstance(r, Transcript)]) == 2
+
+
+def test_an_uploaded_cursor_session_file_keeps_the_ais_last_words_before_the_evals(
+    http, captured_writes
+):
+    """Cursor writes no tool results, and the AI's words and its calls on one line."""
+    mcp = McpClient(http, client_name="cursor")
+    session = _rate(mcp)
+
+    def cursor(role: str, *content: dict) -> str:
+        return json.dumps({"role": role, "message": {"content": list(content)}})
+
+    def text(words: str) -> dict:
+        return {"type": "text", "text": words}
+
+    def ratexp(tool: str) -> dict:
+        return {"type": "tool_use", "name": "CallDynamicTool", "input": {"toolName": tool}}
+
+    session_file = "\n".join(
+        [
+            cursor("user", text("<user_query>\nFix the test.\n</user_query>")),
+            cursor("assistant", text("Fixed it."), ratexp("get_evals")),
+            cursor("assistant", text("1. Satisfied? True / False")),
+            cursor("user", text("<user_query>\ntrue, store it\n</user_query>")),
+            cursor("assistant", ratexp("post_eval"), ratexp("post_trajectory")),
+        ]
+    )
+    response = _upload(http, _token(_upload_command(mcp, [session])), session_file)
+    assert response.status_code == 201, response.text
+    [trajectory] = [r for r in captured_writes if isinstance(r, Transcript)]
+    assert _texts(trajectory.atif) == ["Fix the test.", "Fixed it."]
+
+
+@pytest.mark.parametrize(
+    "session_file, complaint",
+    [
+        ('{"type": "user", "message": {"role": "user", "content": "hi"}}', "no rating"),
+        ("   ", "empty transcript"),
+    ],
+    ids=["no rating in the file", "empty file"],
+)
+def test_an_upload_core_cannot_cut_is_refused(http, captured_writes, session_file, complaint):
+    mcp = McpClient(http, client_name="claude-code")
+    response = _upload(http, _token(_upload_command(mcp, [_rate(mcp)])), session_file)
+    assert response.status_code == 422 and complaint in response.text
+    assert not [r for r in captured_writes if isinstance(r, Transcript)]
+
+
+def test_an_upload_with_a_token_core_never_gave_out_is_refused(http, captured_writes):
+    response = _upload(http, "made-up", _claude_code_session([]))
+    assert response.status_code == 403
+    assert captured_writes == []

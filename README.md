@@ -239,7 +239,7 @@ For more about the SDK, see [SDK](./docs/sdk.md).
 <!-- shared:start mcp-quick-start -->
 The RateXp MCP is for AI apps without the RateXp plugin, for example claude.ai, ChatGPT or
 VS Code. The AI of the app posts the evals to the person, and stores the value of each eval
-that the person answers.
+that the person answers. After a yes of the person, the AI also stores the conversation.
 
 1. **Connect the MCP:** Add the MCP server of RateXp to the AI app. RateXp needs no login.
 
@@ -391,11 +391,11 @@ sequenceDiagram
 | <a id="feature-session-rating"></a>**Session rating** | The end user gives a human eval on the whole session. See [Available human evals](#available-human-evals-the-text-of-each-eval), [What does a human eval include?](#what-does-a-human-eval-include) and [Quick start](#quick-start). |
 | <a id="feature-skill-rating"></a>**Skill rating** | The end user gives a human eval on the most recent run of the last skill that ran. See [Available human evals](#available-human-evals-the-text-of-each-eval), [What does a human eval include?](#what-does-a-human-eval-include) and [Quick start](#quick-start). |
 | <a id="feature-sdk"></a>**SDK: qualify your custom agent with human evals** | RateXp offers an SDK that you can bundle with your own agent. The SDK is on [PyPI](https://pypi.org/project/ratexp/) and [npm](https://www.npmjs.com/package/@ratexp/ratexp). At the end of a run, the agent asks its users the human evals where the run happened. The users answer in their own words, and you see what your agent does well and what to improve. See [SDK](./docs/sdk.md). |
-| <a id="feature-mcp"></a>**MCP: rate in any AI app** | RateXp offers an MCP server for AI apps without the RateXp plugin, for example claude.ai, ChatGPT and VS Code. The AI of the app posts the evals to the person and stores the values. See [MCP](./docs/mcp.md). |
+| <a id="feature-mcp"></a>**MCP: rate in any AI app** | RateXp offers an MCP server for AI apps without the RateXp plugin, for example claude.ai, ChatGPT and VS Code. The AI of the app posts the evals to the person and stores the values, and the conversation after a yes of the person. See [MCP](./docs/mcp.md). |
 | <a id="feature-human-evals"></a>**Human evals** | RateXp comes with a set of human evals, and you can add your own human evals. See [Available human evals](#available-human-evals-the-text-of-each-eval) and [Custom human evals](./docs/human-evals.md#custom-human-evals-copy-the-base-file). |
 | <a id="feature-central-settings"></a>**Central settings** | The admin of core can easily update the settings of the whole solution, for example how often the human eval survey opens. |
 | <a id="feature-comments"></a>**Comments** | Next to the eval values, the user can add an optional comment that explains the eval values further. |
-| <a id="feature-transcripts"></a>**Transcripts** | RateXp stores the conversation of the rated run only with the consent of the user. The conversation contains the messages, the reasoning, the tool calls and the tool results, in a standard format (ATIF). The hook script uploads the conversation directly from the machine of the user. See [Redaction](#feature-redaction). |
+| <a id="feature-transcripts"></a>**Transcripts** | RateXp stores the conversation of the rated run only with the consent of the user. The conversation contains the messages, the reasoning, the tool calls and the tool results, in a standard format (ATIF). The hook script uploads the conversation directly from the machine of the user. With the MCP, the AI of the app sends the conversation. See [MCP](./docs/mcp.md#the-conversation-stored-after-a-yes) and [Redaction](#feature-redaction). |
 | <a id="feature-redaction"></a>**Redaction** | core masks the personal data before core stores the data. A pluggable adapter masks the data: self-hosted Presidio or Azure AI Language. If the adapter fails, core drops the data and does not store the data unmasked. |
 | <a id="feature-labels"></a>**Labels** | core assigns a label to each rating and stored conversation, based on every label group. The admin defines the label groups and their possible values in `core/config.yaml`. This lets you organize ratings and conversations into labeled groups. |
 | <a id="feature-write-adapters"></a>**Write adapters** | core writes each submission to each write adapter that is on. The write adapters work independently: if one write adapter fails, the other write adapters continue. See [Destinations](#destinations-where-core-writes-the-feedback). |

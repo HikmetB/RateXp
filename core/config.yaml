@@ -81,17 +81,19 @@ sdk:
 # The MCP server at /mcp, for AI apps without the RateXp plugin (docs/mcp.md).
 mcp:
   enabled: true                  # false = core answers 404 at /mcp
+  trajectories: true             # false = the AI never asks to store the conversation
   # The text that core sends to each AI app (Claude, ChatGPT, ...) when the app connects.
   # The AI of the app follows the text to:
   #   - offer the evals: after about one in five finished tasks, or when the person asks;
   #   - after a skill ran, also ask what to rate: the last skill run, the whole session, or both;
-  #   - store each answered eval with post_eval, and skip an unclear answer.
-  # What goes into each field of post_eval is in the tool descriptions in api/serve_mcp.py,
+  #   - store each answered eval with post_eval, and skip an unclear answer;
+  #   - ask to store the conversation, and store it with post_trajectory after a clear yes.
+  # What goes into each field of the tools is in the tool descriptions in api/serve_mcp.py,
   # which every AI app reads. core checks only that the eval name exists and that the skill
   # name has the shape of a skill name.
   # You can reword the text, for example into another language. Keep the words get_evals,
-  # end_of_task and post_eval: they are the names of the tools of RateXp, and core does not
-  # start without them.
+  # end_of_task, post_eval and post_trajectory: they are the names of the tools of RateXp, and
+  # core does not start without them.
   instructions: |
     RateXp collects human evals: the person you work for rates your work on a few evals.
     Call them evals, never questions.
@@ -107,11 +109,18 @@ mcp:
       skill_name for the whole session, and one call for each when the person rates both.
       Skip an eval that the reply leaves out or answers neither clearly good nor clearly bad
       ("kind of", "mostly"): never pick a value that the person did not give.
+    - When get_evals gives a trajectory_consent, post it after the evals, with Yes and No.
+    - Only after a clear yes, call post_trajectory one time after post_eval, with the
+      request_id of each rating that post_eval stored for the reply. In Claude Code or the
+      Cursor CLI, call it without messages and run the command that it gives you. When you
+      cannot run the command, or the command fails, call post_trajectory with the messages.
+      After a no, or no clear answer, store no conversation.
   # The message that the person picks as the rate prompt (/mcp__ratexp__rate in Claude Code).
   # Keep the words get_evals and post_eval.
   rate_prompt: >
     Call the get_evals tool of RateXp and post the evals to me. When I reply, call post_eval
-    one time for each eval that I answered, with my whole reply as the comment.
+    one time for each eval that I answered, with my whole reply as the comment. If I say yes
+    to storing this conversation, also call post_trajectory.
 
 # How many of the newest ratings, and the conversations from the same time span, each write
 # destination below with `retention: true` keeps; ./README.md (retention) says how and when.

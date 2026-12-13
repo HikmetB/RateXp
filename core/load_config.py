@@ -164,6 +164,10 @@ if not isinstance(_REDACTION_LANGUAGES, list) or not _REDACTION_LANGUAGES:
 REDACTION_LANGUAGES: list[str] = [str(x) for x in _REDACTION_LANGUAGES]
 REDACTION_LANGUAGE: str = REDACTION_LANGUAGES[0]
 
+# The address of this core as clients reach it, set per deployment: the downloaded SDK files
+# and the MCP's upload command send to it.
+PUBLIC_URL: str = os.environ.get("RATEXP_PUBLIC_URL", "http://localhost:8000").rstrip("/")
+
 # The AI model that labeling and SDK replies share (see modules/ai_model_call/).
 _MODEL: dict = _require("model")
 # Set per deployment, so read from the env var this names rather than the file.
@@ -319,15 +323,16 @@ SDK_REPLY_PROMPT: str = _prompt_text(
     "core reads the model's answer back with these words",
 )
 
-# The MCP server at /mcp (see api/serve_mcp.py): its switch, what it tells each AI app when
+# The MCP server at /mcp (see api/serve_mcp.py): its switches, what it tells each AI app when
 # the app connects, and the rate prompt that the person picks. The words are the names of
 # the tools and of the argument that asks for the dice.
 _MCP: dict = _require("mcp")
 MCP_ENABLED: bool = bool(_require_in(_MCP, "mcp", "enabled"))
+MCP_TRAJECTORIES: bool = bool(_require_in(_MCP, "mcp", "trajectories"))
 MCP_INSTRUCTIONS: str = _prompt_text(
     _MCP,
     "mcp.instructions",
-    ("get_evals", "end_of_task", "post_eval"),
+    ("get_evals", "end_of_task", "post_eval", "post_trajectory"),
     "the AI calls the tools of RateXp by these names",
 )
 MCP_RATE_PROMPT: str = _prompt_text(

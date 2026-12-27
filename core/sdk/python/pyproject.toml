@@ -22,7 +22,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/HikmetB1/RateXp"
-Documentation = "https://ratexp-core.azurewebsites.net/guide/docs/sdk/"
+Documentation = "https://ratexp-core.westeurope.cloudapp.azure.com/guide/docs/sdk/"
 
 [tool.setuptools]
 py-modules = ["ratexp"]

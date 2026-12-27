@@ -1,7 +1,7 @@
 # RateXp on Azure: two Linux web apps and the retention Function (containers) sharing one
 # App Service Plan, plus an Azure PostgreSQL Flexible Server. An environment can also run on
-# the AKS cluster of infra/cluster/ (aks_cluster_name); its web apps then only forward to the
-# cluster, or are gone (web_apps).
+# the AKS cluster of infra/cluster/ (aks_cluster_name), and then needs no web apps
+# (web_apps = "none").
 #
 #   core (public)  ──writes──►  PostgreSQL  ◄──reads──  app (dashboard)
 #                                   ▲
@@ -53,11 +53,8 @@ locals {
   aoai_id          = local.shared_aoai ? data.azurerm_cognitive_account.shared_aoai[0].id : (local.own_aoai ? azurerm_cognitive_account.aoai[0].id : null)
   aoai_endpoint    = local.shared_aoai ? data.azurerm_cognitive_account.shared_aoai[0].endpoint : (local.own_aoai ? azurerm_cognitive_account.aoai[0].endpoint : "")
 
-  # What the web apps run (var.web_apps). The Free and Shared plans have no Always On.
+  # Whether core, the app and the Functions run on App Service (var.web_apps).
   web_apps_run_ratexp = var.web_apps == "app"
-  web_apps_forward    = var.web_apps == "forward"
-  any_web_apps        = var.web_apps != "none"
-  always_on           = !contains(["F1", "D1"], var.plan_sku)
 
   core_url = "https://${local.core_name}.azurewebsites.net"
   app_url  = "https://${local.app_name}.azurewebsites.net"
@@ -82,12 +79,12 @@ locals {
   language_id = var.enable_redaction ? (local.is_default_env ? azurerm_cognitive_account.language[0].id : data.azurerm_cognitive_account.shared_language[0].id) : null
 
   # On the shared AKS cluster, this environment runs in a namespace of its own, and each
-  # pod kind of k8s/ signs in as an identity of its own, through the service account of the
+  # pod kind of infra/k8s/ signs in as an identity of its own, through the service account of the
   # same name. The seeder is a component that only an environment with enable_seeder uses.
   on_aks        = var.aks_cluster_name != ""
   k8s_namespace = "${var.project}-${local.environment_name}"
   aks_workloads = local.on_aks ? toset(concat(["core", "app", "retention"], var.enable_seeder ? ["seeder"] : [])) : toset([])
-  # The hosts that k8s/cluster/public-ips.yaml gives this environment, as Azure DNS labels of
+  # The hosts that infra/k8s/cluster/public-ips.yaml gives this environment, as Azure DNS labels of
   # the location, named after the web apps.
   aks_core_host = "${local.core_name}.${var.location}.cloudapp.azure.com"
   aks_app_host  = "${local.app_name}.${var.location}.cloudapp.azure.com"
@@ -234,7 +231,7 @@ moved {
 
 # --- Compute ---
 resource "azurerm_service_plan" "this" {
-  count               = local.any_web_apps ? 1 : 0
+  count               = local.web_apps_run_ratexp ? 1 : 0
   name                = "plan-${local.name_base}"
   resource_group_name = local.resource_group
   location            = var.location
@@ -275,10 +272,8 @@ resource "azurerm_role_assignment" "core_language" {
 }
 
 # --- core: public ingestion service ---
-# With web_apps = "forward", the same web app runs the forwarder of infra/forwarder/ in place of
-# core, so the URL that installed hooks and SDKs post to keeps working.
 resource "azurerm_linux_web_app" "core" {
-  count               = local.any_web_apps ? 1 : 0
+  count               = local.web_apps_run_ratexp ? 1 : 0
   name                = local.core_name
   resource_group_name = local.resource_group
   location            = azurerm_service_plan.this[0].location
@@ -289,20 +284,15 @@ resource "azurerm_linux_web_app" "core" {
   }
 
   site_config {
-    always_on = local.always_on # keep the container warm so the first request after idle has no cold-start delay
+    always_on = true # keep the container warm so the first request after idle has no cold-start delay
     application_stack {
-      docker_image_name   = local.web_apps_forward ? "forwarder:${var.image_tag}" : "core:${var.image_tag}"
+      docker_image_name   = "core:${var.image_tag}"
       docker_registry_url = "https://${local.acr_login_server}"
     }
     container_registry_use_managed_identity = true
   }
 
-  app_settings = local.web_apps_forward ? tomap({
-    WEBSITES_PORT = "80"
-    UPSTREAM_HOST = local.aks_core_host
-    # Pass each request on: the hooks and SDKs do not follow a redirect.
-    FORWARD_MODE = "proxy"
-    }) : tomap({
+  app_settings = {
     WEBSITES_PORT     = "8000"
     RATEXP_DB_AUTH    = "entra"
     DATABASE_URL      = local.core_dsn
@@ -329,19 +319,12 @@ resource "azurerm_linux_web_app" "core" {
     # Marks each record core writes to Dynatrace and Bluebox with this deployment, so one
     # tenant holds prod and dev apart (core/modules/write/adapters/write_to_dynatrace.py).
     OTEL_RESOURCE_ATTRIBUTES = "deployment.environment.name=${local.environment_name}"
-  })
-
-  lifecycle {
-    precondition {
-      condition     = !local.web_apps_forward || local.on_aks
-      error_message = "web_apps = \"forward\" needs aks_cluster_name: the forwarders pass each request to the cluster."
-    }
   }
 }
 
 # --- app: dashboard (read-only API + UI), the only place the dashboard API is reachable ---
 resource "azurerm_linux_web_app" "app" {
-  count               = local.any_web_apps ? 1 : 0
+  count               = local.web_apps_run_ratexp ? 1 : 0
   name                = local.app_name
   resource_group_name = local.resource_group
   location            = azurerm_service_plan.this[0].location
@@ -352,21 +335,15 @@ resource "azurerm_linux_web_app" "app" {
   }
 
   site_config {
-    always_on = local.always_on # keep the dashboard warm so the table loads fast on open (no ~60s cold start)
+    always_on = true # keep the dashboard warm so the table loads fast on open (no ~60s cold start)
     application_stack {
-      docker_image_name   = local.web_apps_forward ? "forwarder:${var.image_tag}" : "app:${var.image_tag}"
+      docker_image_name   = "app:${var.image_tag}"
       docker_registry_url = "https://${local.acr_login_server}"
     }
     container_registry_use_managed_identity = true
   }
 
-  app_settings = local.web_apps_forward ? tomap({
-    WEBSITES_PORT = "80"
-    UPSTREAM_HOST = local.aks_app_host
-    # Send browsers on to the cluster: through a proxy, the live updates of one open dashboard
-    # would pass the 165 MB a day of a Free plan.
-    FORWARD_MODE = "redirect"
-    }) : tomap({
+  app_settings = {
     WEBSITES_PORT       = "8000"
     RATEXP_DB_AUTH      = "entra"
     DATABASE_URL        = local.app_dsn
@@ -377,7 +354,7 @@ resource "azurerm_linux_web_app" "app" {
     # image. These only supply the credentials for it when that source is Dynatrace.
     DT_QUERY_URL    = var.dynatrace_query_url
     DT_ACCESS_TOKEN = var.dynatrace_access_token
-  })
+  }
 }
 
 # --- Azure OpenAI (AI Foundry): the models the seeder and core's labeling call (optional) ---
@@ -573,7 +550,7 @@ resource "azurerm_linux_function_app" "retention" {
 
 # --- Kubernetes: this environment's pods on the shared AKS cluster (optional) ---
 # Made only when var.aks_cluster_name names the cluster of infra/cluster/, which also lets its
-# nodes pull from the registry. The pods themselves are in k8s/; they get these identities'
+# nodes pull from the registry. The pods themselves are in infra/k8s/; they get these identities'
 # client IDs and the URLs below through the k8s_infra_env output.
 data "azurerm_kubernetes_cluster" "shared" {
   count               = local.on_aks ? 1 : 0
@@ -625,7 +602,7 @@ resource "azurerm_role_assignment" "aks_seeder_aoai" {
   principal_type       = "ServicePrincipal"
 }
 
-# What the pods of k8s/ read from their ConfigMap and their Secret, which the k8s_infra_env
+# What the pods of infra/k8s/ read from their ConfigMap and their Secret, which the k8s_infra_env
 # and k8s_secrets_env outputs write as env files. The database user is the identity's name, as
 # for the web apps; the seeder has no database.
 locals {
@@ -633,11 +610,9 @@ locals {
     { for kind, id in azurerm_user_assigned_identity.aks : "${kind}_client_id" => id.client_id },
     { for kind, id in azurerm_user_assigned_identity.aks : "${kind}_database_url" => "postgresql://${id.name}@${local.pg_fqdn}:5432/${var.pg_database}?sslmode=require" if kind != "seeder" },
     {
-      # The URL that core hands out (also in the SDK that it serves): the web app's, while a web
-      # app forwards to the cluster, so that the installed hooks and SDKs keep one URL. The
-      # app's URL is the cluster's: the app's web app sends browsers on there, and the app lets
-      # in only the live updates of pages from that origin.
-      core_public_url            = local.any_web_apps ? local.core_url : local.aks_core_url
+      # The URLs that core and the app hand out (core also writes its URL into the SDK that it
+      # serves), and the one origin whose pages may get the app's live updates.
+      core_public_url            = local.aks_core_url
       app_public_url             = local.aks_app_url
       otel_resource_attributes   = "deployment.environment.name=${local.environment_name}"
       redaction_provider         = var.redaction_provider
@@ -651,9 +626,6 @@ locals {
       phoenix_project_name       = var.phoenix_project_name
       bluebox_otlp_endpoint      = var.bluebox_otlp_endpoint
     },
-    # What the ping CronJob of k8s/components/forwarder-ping/ calls, to keep the forwarders on a
-    # Free plan awake.
-    local.web_apps_forward ? { forwarder_urls = "${local.core_url}/healthz ${local.app_url}/healthz" } : {},
   )
   k8s_secrets_env = {
     dynatrace_access_token = var.dynatrace_access_token
@@ -665,11 +637,11 @@ locals {
 # Let each web app's (and each Function's) identity pull images from the ACR.
 resource "azurerm_role_assignment" "acr_pull" {
   for_each = merge(
-    local.any_web_apps ? {
-      core = azurerm_linux_web_app.core[0].identity[0].principal_id
-      app  = azurerm_linux_web_app.app[0].identity[0].principal_id
+    local.web_apps_run_ratexp ? {
+      core      = azurerm_linux_web_app.core[0].identity[0].principal_id
+      app       = azurerm_linux_web_app.app[0].identity[0].principal_id
+      retention = azurerm_linux_function_app.retention[0].identity[0].principal_id
     } : {},
-    local.web_apps_run_ratexp ? { retention = azurerm_linux_function_app.retention[0].identity[0].principal_id } : {},
     local.web_apps_run_ratexp && var.enable_seeder ? { seeder = azurerm_linux_function_app.seeder[0].identity[0].principal_id } : {},
   )
 

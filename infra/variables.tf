@@ -22,23 +22,23 @@ variable "location" {
 }
 
 variable "plan_sku" {
-  description = "App Service Plan SKU shared by core, app and the Functions (retention, and the seeder when enable_seeder). B1 is the cheapest that runs core with its Presidio models. With web_apps = \"forward\", F1 (free) runs the two forwarders, as in production since 2026-12-17."
+  description = "App Service Plan SKU shared by core, app and the Functions (retention, and the seeder when enable_seeder). B1 is the cheapest that runs core with its Presidio models."
   type        = string
   default     = "B1"
 }
 
 variable "web_apps" {
-  description = "What the web apps run. \"app\": core, the app and the Functions run on App Service. \"forward\": the core and app web apps only pass each request to the same environment on the AKS cluster (needs aks_cluster_name), so their azurewebsites.net URLs keep working; no Functions. \"none\": no App Service at all."
+  description = "What the web apps run. \"app\": core, the app and the Functions run on App Service. \"none\": no App Service at all, for an environment that runs on the AKS cluster (aks_cluster_name)."
   type        = string
   default     = "app"
   validation {
-    condition     = contains(["app", "forward", "none"], var.web_apps)
-    error_message = "web_apps must be \"app\", \"forward\" or \"none\"."
+    condition     = contains(["app", "none"], var.web_apps)
+    error_message = "web_apps must be \"app\" or \"none\"."
   }
 }
 
 variable "shared_resource_group" {
-  description = "Name of an existing resource group (non-default environments) that holds the registry of shared_acr_name and the Azure OpenAI account of shared_openai_account_name. This environment then makes no group of its own and puts its own few resources (pod identities, forwarders) into this one. Empty makes the group rg-<name>."
+  description = "Name of an existing resource group (non-default environments) that holds the registry of shared_acr_name and the Azure OpenAI account of shared_openai_account_name. This environment then makes no group of its own and puts its own few resources (the pod identities) into this one. Empty makes the group rg-<name>."
   type        = string
   default     = ""
 }
@@ -56,7 +56,7 @@ variable "shared_openai_account_name" {
 }
 
 variable "aks_cluster_name" {
-  description = "The shared AKS cluster of infra/cluster/ to also run this environment on, in the namespace <project>-<environment> (ratexp-prod for the default). Makes the identities and the access of its pods; the pods themselves are in k8s/. Empty runs nothing on Kubernetes."
+  description = "The shared AKS cluster of infra/cluster/ to also run this environment on, in the namespace <project>-<environment> (ratexp-prod for the default). Makes the identities and the access of its pods; the pods themselves are in infra/k8s/. Empty runs nothing on Kubernetes."
   type        = string
   default     = ""
 }
@@ -68,7 +68,7 @@ variable "aks_resource_group" {
 }
 
 variable "image_tag" {
-  description = "Tag of the images in ACR that the web apps run: core and app, or the forwarder (infra/forwarder/) with web_apps = \"forward\"."
+  description = "Tag of the core/app images in ACR that the web apps run."
   type        = string
   default     = "latest"
 }

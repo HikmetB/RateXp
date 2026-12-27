@@ -18,7 +18,7 @@ export LC_ALL=C
 # Ratings go to the hosted core unless RATEXP_URL names another. That core sends the
 # turns between surveys, the default eval and the evals (see fetch_core_settings);
 # RATEXP_EVERY overrides the turns.
-DEFAULT_URL=https://ratexp-core.azurewebsites.net
+DEFAULT_URL=https://ratexp-core.westeurope.cloudapp.azure.com
 DEFAULT_EVERY=''
 DEFAULT_EVAL=''
 # The evals core offers, six fields each: the eval's name, its text - where

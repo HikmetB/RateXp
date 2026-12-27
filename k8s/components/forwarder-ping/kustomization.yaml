@@ -1,5 +1,0 @@
-# For an environment whose web apps forward to the cluster (web_apps = "forward" in infra/).
-apiVersion: kustomize.config.k8s.io/v1alpha1
-kind: Component
-resources:
-  - ping.yaml

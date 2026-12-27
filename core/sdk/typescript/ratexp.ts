@@ -7,7 +7,7 @@
  *
  * Or download this one file from your RateXp core, with the address of that core inside:
  *
- *     curl -fsSL https://ratexp-core.azurewebsites.net/get-typescript-sdk -o ratexp.ts
+ *     curl -fsSL https://ratexp-core.westeurope.cloudapp.azure.com/get-typescript-sdk -o ratexp.ts
  *
  * At the end of a run, your agent posts the evals of core where the person is (the chat, the
  * pull request, the Jira ticket). The person answers any of the evals in their own words. Then
@@ -29,12 +29,12 @@
  *
  * The SDK talks to the hosted core, or to the core in the RATEXP_URL environment variable, or
  * to the coreUrl you give RateXp. Node.js 20 or later (or any runtime with fetch), no
- * dependencies. The guide: https://ratexp-core.azurewebsites.net/guide/docs/sdk/
+ * dependencies. The guide: https://ratexp-core.westeurope.cloudapp.azure.com/guide/docs/sdk/
  */
 
 // The core to talk to when neither coreUrl nor RATEXP_URL names one: the hosted core. A
 // download from a core holds that core's address here instead.
-export const CORE_URL: string = "https://ratexp-core.azurewebsites.net";
+export const CORE_URL: string = "https://ratexp-core.westeurope.cloudapp.azure.com";
 
 /** One eval of core: its text, and the label and meaning of each value. */
 export interface Eval {

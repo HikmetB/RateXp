@@ -26,7 +26,7 @@ Production Use includes internal use that provides operational or business value
 
 **Client Components** means the hook scripts, skill files, and settings snippets that the Licensor provides for installation on a user's machine or inside a skill to send ratings, comments, and session data to a RateXp service. They also include browser code delivered by the Hosted Service as needed to access and use that service. Client Components do not include the RateXp server software.
 
-**Hosted Service** means a RateXp service operated by the Licensor, such as https://ratexp-app.azurewebsites.net and https://ratexp-core.azurewebsites.net.
+**Hosted Service** means a RateXp service operated by the Licensor, such as https://ratexp-app.westeurope.cloudapp.azure.com and https://ratexp-core.westeurope.cloudapp.azure.com.
 
 **Commercial License** means a separate written license agreement issued by the Licensor permitting uses not allowed by this License.
 

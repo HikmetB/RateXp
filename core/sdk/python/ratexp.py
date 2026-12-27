@@ -6,7 +6,7 @@ Install it with pip, or put ratexp in requirements.txt:
 
 Or download this one file from your RateXp core, with the address of that core inside:
 
-    curl -fsSL https://ratexp-core.azurewebsites.net/get-python-sdk -o ratexp.py
+    curl -fsSL https://ratexp-core.westeurope.cloudapp.azure.com/get-python-sdk -o ratexp.py
 
 At the end of a run, your agent posts the evals of core where the person is (the chat, the pull
 request, the Jira ticket). The person answers any of the evals in their own words. Then your
@@ -27,7 +27,7 @@ the person allowed it:
 
 The SDK talks to the hosted core, or to the core in the RATEXP_URL environment variable, or
 to the core_url you give RateXp. Python 3.9 or later, standard library only. The guide:
-https://ratexp-core.azurewebsites.net/guide/docs/sdk/
+https://ratexp-core.westeurope.cloudapp.azure.com/guide/docs/sdk/
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ __version__ = "0.2.0"
 
 # The core to talk to when neither core_url nor RATEXP_URL names one: the hosted core. A
 # download from a core holds that core's address here instead.
-CORE_URL = "https://ratexp-core.azurewebsites.net"
+CORE_URL = "https://ratexp-core.westeurope.cloudapp.azure.com"
 
 
 class RateXpError(Exception):

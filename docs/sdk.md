@@ -89,17 +89,17 @@ own address into the file, so the file sends the ratings to that core:
 **Python:**
 
 ```bash
-curl -fsSL https://ratexp-core.azurewebsites.net/get-python-sdk -o ratexp.py
+curl -fsSL https://ratexp-core.westeurope.cloudapp.azure.com/get-python-sdk -o ratexp.py
 ```
 
 **TypeScript:**
 
 ```bash
-curl -fsSL https://ratexp-core.azurewebsites.net/get-typescript-sdk -o ratexp.ts
+curl -fsSL https://ratexp-core.westeurope.cloudapp.azure.com/get-typescript-sdk -o ratexp.ts
 ```
 
 - **Your own core:** If you run your own core, replace
-  `https://ratexp-core.azurewebsites.net` in the command with the address of your core.
+  `https://ratexp-core.westeurope.cloudapp.azure.com` in the command with the address of your core.
 - **Import the file in your code:** Put the file next to the code of your agent. In Python,
   keep `from ratexp import RateXp`. In TypeScript, import `RateXp` from the path of the file
   (for example `./ratexp`) in place of `@ratexp/ratexp`.

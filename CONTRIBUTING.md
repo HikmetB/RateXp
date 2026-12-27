@@ -119,10 +119,8 @@ in docs/custom-deploy.md.
 ├── docs-server/                Builds the markdown of the repo into the docs site that core serves at /guide/
 ├── infra/                      Terraform stack for Azure: two web apps, the retention Function, PostgreSQL, a container registry and the optional extras
 │   ├── cluster/                The one AKS cluster that the environments share, each in a namespace of its own
-│   └── forwarder/              The image that a web app runs to pass each request on to the cluster (web_apps = "forward")
-├── k8s/                        The Kubernetes objects of an environment on the AKS cluster: base, the seeder and
-│                               forwarder-ping components, one overlay for each environment, and the ingress parts
-│                               that the environments share
+│   └── k8s/                    The Kubernetes objects of an environment on the AKS cluster: base, the seeder component,
+│                               one overlay for each environment, and the ingress parts that the environments share
 ├── tests/                      Whole-app integration tests (run against a live stack or a local stack)
 ├── .github/                    CI checks on each push and pull request, and the issue templates
 ├── assets/                     Images that the README shows (banner, demo GIFs, dashboard screenshot)

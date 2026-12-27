@@ -17,7 +17,7 @@ from ratexp import RateXp, RateXpError
 
 HERE = Path(__file__).resolve().parent
 SHARED = json.loads((HERE.parent / "base" / "sdk_cases.json").read_text("utf-8"))
-HOSTED_CORE_URL_LINE = 'CORE_URL = "https://ratexp-core.azurewebsites.net"'
+HOSTED_CORE_URL_LINE = 'CORE_URL = "https://ratexp-core.westeurope.cloudapp.azure.com"'
 
 
 def _fake_core(answers: list[dict], requests: list[dict]) -> ThreadingHTTPServer:
@@ -100,13 +100,13 @@ def test_no_core_answering_raises_a_rate_xp_error_with_status_0():
 def test_the_file_holds_the_hosted_core_address_once():
     """pip ships this default; core puts its own address in its place for a download."""
     text = (HERE / "ratexp.py").read_text("utf-8")
-    assert text.count('"https://ratexp-core.azurewebsites.net"') == 1
+    assert text.count('"https://ratexp-core.westeurope.cloudapp.azure.com"') == 1
     assert HOSTED_CORE_URL_LINE in text
 
 
 def test_core_url_wins_over_ratexp_url_which_wins_over_the_hosted_core(monkeypatch):
     monkeypatch.delenv("RATEXP_URL", raising=False)
-    assert RateXp(agent="bot").core_url == "https://ratexp-core.azurewebsites.net"
+    assert RateXp(agent="bot").core_url == "https://ratexp-core.westeurope.cloudapp.azure.com"
     monkeypatch.setenv("RATEXP_URL", "https://my-core.example/")
     assert RateXp(agent="bot").core_url == "https://my-core.example"
     assert RateXp(agent="bot", core_url="http://127.0.0.1:9").core_url == "http://127.0.0.1:9"

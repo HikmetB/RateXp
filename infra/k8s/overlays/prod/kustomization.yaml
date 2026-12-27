@@ -1,7 +1,5 @@
 # RateXp prod on the shared AKS cluster. infra.env and secrets.env are gitignored: Terraform's
-# default workspace writes them (outputs k8s_infra_env and k8s_secrets_env). The web apps
-# ratexp-core and ratexp-app forward each request here (web_apps = "forward" in infra/), so the
-# azurewebsites.net URLs that the installed hooks and SDKs name keep working.
+# default workspace writes them (outputs k8s_infra_env and k8s_secrets_env).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: ratexp-prod
@@ -10,7 +8,6 @@ resources:
   - ../../base
 components:
   - ../../components/seeder
-  - ../../components/forwarder-ping
 # The commit that each image is built from, in the one registry of dev and prod.
 images:
   - name: core

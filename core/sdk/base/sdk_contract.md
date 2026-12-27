@@ -25,7 +25,7 @@ also serves the same file for download. The docs page for the users of the SDK i
 1. **One file, no dependencies:** The file uses only what the language and its runtime ship.
 2. **The core address:** The SDK talks to the address given to the constructor, else to the
    `RATEXP_URL` environment variable, else to the address in the file. The file holds the
-   hosted core's address as the literal `"https://ratexp-core.azurewebsites.net"` (with the
+   hosted core's address as the literal `"https://ratexp-core.westeurope.cloudapp.azure.com"` (with the
    double quotes) one time. core serves the file at `/get-<language>-sdk` and puts its own
    address in place of the literal (see `_serve_sdk_file` in `api/serve_http.py`).
 3. **Names:** The class is `RateXp`. The calls are `get_evals`, `parse_eval_values`,

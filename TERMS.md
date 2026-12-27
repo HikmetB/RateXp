@@ -1,7 +1,7 @@
 # RateXp Hosted Service Terms of Service
 
 These terms cover the RateXp service run by Hikmet Beyoglu ("the operator") at
-https://ratexp-app.azurewebsites.net and https://ratexp-core.azurewebsites.net
+https://ratexp-app.westeurope.cloudapp.azure.com and https://ratexp-core.westeurope.cloudapp.azure.com
 ("the service"). Using the service means you accept them. What you may do with the RateXp
 software itself is set by the [LICENSE](./LICENSE).
 

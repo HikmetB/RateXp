@@ -25,21 +25,21 @@ output "app_image" {
 
 output "core_name" {
   description = "core web app name (use with `az webapp stop/start`). Empty with web_apps = \"none\"."
-  value       = local.any_web_apps ? azurerm_linux_web_app.core[0].name : ""
+  value       = local.web_apps_run_ratexp ? azurerm_linux_web_app.core[0].name : ""
 }
 
 output "app_name" {
   description = "app web app name (use with `az webapp stop/start`). Empty with web_apps = \"none\"."
-  value       = local.any_web_apps ? azurerm_linux_web_app.app[0].name : ""
+  value       = local.web_apps_run_ratexp ? azurerm_linux_web_app.app[0].name : ""
 }
 
 output "core_url" {
-  description = "Public URL of core - serves the hook scripts, and installed hooks post here. The web app's URL while a web app runs core or forwards to it, else the cluster's."
-  value       = local.any_web_apps ? local.core_url : local.aks_core_url
+  description = "Public URL of core - serves the hook scripts, and installed hooks post here. The web app's URL while the web app runs core, else the cluster's."
+  value       = local.web_apps_run_ratexp ? local.core_url : local.aks_core_url
 }
 
 output "app_url" {
-  description = "Public URL of the dashboard: the web app's URL while the web app runs the app, else the cluster's (a forwarding web app sends browsers on there)."
+  description = "Public URL of the dashboard: the web app's URL while the web app runs the app, else the cluster's."
   value       = local.web_apps_run_ratexp ? local.app_url : local.aks_app_url
 }
 
@@ -99,7 +99,7 @@ output "language_endpoint" {
 }
 
 output "k8s_namespace" {
-  description = "Namespace of this environment on the shared AKS cluster: `namespace` of its overlay in k8s/overlays/."
+  description = "Namespace of this environment on the shared AKS cluster: `namespace` of its overlay in infra/k8s/overlays/."
   value       = local.on_aks ? local.k8s_namespace : ""
 }
 
@@ -119,17 +119,12 @@ output "aks_identity_object_ids" {
 }
 
 output "k8s_infra_env" {
-  description = "The infra.env of this environment's overlay in k8s/overlays/: the pods' identities, database URLs, public URLs and endpoints. Empty when aks_cluster_name is empty."
+  description = "The infra.env of this environment's overlay in infra/k8s/overlays/: the pods' identities, database URLs, public URLs and endpoints. Empty when aks_cluster_name is empty."
   value       = local.on_aks ? join("", [for key, value in local.k8s_infra_env : "${key}=${value}\n"]) : ""
 }
 
 output "k8s_secrets_env" {
-  description = "The secrets.env of this environment's overlay in k8s/overlays/: the tokens of the destinations."
+  description = "The secrets.env of this environment's overlay in infra/k8s/overlays/: the tokens of the destinations."
   value       = local.on_aks ? join("", [for key, value in local.k8s_secrets_env : "${key}=${value}\n"]) : ""
   sensitive   = true
-}
-
-output "forwarder_outbound_ips" {
-  description = "The addresses that the forwarders (web_apps = \"forward\") may call the cluster from: the trusted IPs of Traefik's forwarded headers, so that core sees each caller's IP. Comma-separated; empty unless web_apps = \"forward\"."
-  value       = local.web_apps_forward ? join(",", azurerm_linux_web_app.core[0].possible_outbound_ip_address_list) : ""
 }

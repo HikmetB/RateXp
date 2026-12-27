@@ -50,6 +50,6 @@ run happened, and the users answer in their own words.
    ```
 <!-- quick-start:end -->
 
-- **Guide:** [SDK: qualify your agent with human evals](https://ratexp-core.azurewebsites.net/guide/docs/sdk/).
+- **Guide:** [SDK: qualify your agent with human evals](https://ratexp-core.westeurope.cloudapp.azure.com/guide/docs/sdk/).
 - **License:** The [RateXp Source Available License 1.0](./LICENSE). RateXp is not open
   source.

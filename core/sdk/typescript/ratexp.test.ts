@@ -144,14 +144,14 @@ test("no core answering rejects with a RateXpError with status 0", async () => {
 test("the file holds the hosted core address once", () => {
   // npm ships this default; core puts its own address in its place for a download.
   const text = readFileSync(new URL("./ratexp.ts", import.meta.url), "utf-8");
-  assert.equal(text.split('"https://ratexp-core.azurewebsites.net"').length - 1, 1);
+  assert.equal(text.split('"https://ratexp-core.westeurope.cloudapp.azure.com"').length - 1, 1);
 });
 
 test("coreUrl wins over RATEXP_URL, which wins over the hosted core", () => {
   const saved = process.env.RATEXP_URL;
   try {
     delete process.env.RATEXP_URL;
-    assert.equal(new RateXp({ agent: "bot" }).coreUrl, "https://ratexp-core.azurewebsites.net");
+    assert.equal(new RateXp({ agent: "bot" }).coreUrl, "https://ratexp-core.westeurope.cloudapp.azure.com");
     process.env.RATEXP_URL = "https://my-core.example/";
     assert.equal(new RateXp({ agent: "bot" }).coreUrl, "https://my-core.example");
     assert.equal(new RateXp({ agent: "bot", coreUrl: "http://127.0.0.1:9" }).coreUrl, "http://127.0.0.1:9");

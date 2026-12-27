@@ -17,7 +17,6 @@
 !docs
 !docs-server
 !infra
-!k8s
 !plugins
 !pyproject.toml
 !seeder
@@ -26,7 +25,7 @@
 # Local caches, build output and secrets, at any depth.
 **/.env
 **/*.tfvars
-k8s/overlays/*/*.env
+infra/k8s/overlays/*/*.env
 **/*.tfstate*
 **/.terraform
 **/node_modules

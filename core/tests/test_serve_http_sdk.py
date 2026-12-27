@@ -25,7 +25,7 @@ def test_every_downloaded_sdk_file_talks_to_this_core(client, path, monkeypatch)
     monkeypatch.setattr(serve_http, "PUBLIC_URL", "https://my-core.example")
     response = client.get(path)
     assert response.status_code == 200
-    assert 'https://ratexp-core.azurewebsites.net"' not in response.text
+    assert 'https://ratexp-core.westeurope.cloudapp.azure.com"' not in response.text
     assert ' = "https://my-core.example"' in response.text
 
 

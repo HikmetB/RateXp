@@ -54,7 +54,7 @@ pytestmark = pytest.mark.skipif(
 # The public URLs of core and app in each environment: prod's web apps (infra/ outputs
 # core_url, app_url) and dev on the AKS cluster (aks_core_url, aks_app_url).
 URLS = {
-    "prod": ("https://ratexp-core.azurewebsites.net", "https://ratexp-app.azurewebsites.net"),
+    "prod": ("https://ratexp-core.westeurope.cloudapp.azure.com", "https://ratexp-app.westeurope.cloudapp.azure.com"),
     "dev": (
         "https://ratexp-dev-core.westeurope.cloudapp.azure.com",
         "https://ratexp-dev-app.westeurope.cloudapp.azure.com",

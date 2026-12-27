@@ -3,7 +3,7 @@ import { docsUrl } from "../ui/app/dashboard/docsUrl";
 
 describe("docsUrl", () => {
   it("opens the prod docs in an app whose id does not end in .dev", () => {
-    expect(docsUrl).toBe("https://ratexp-core.azurewebsites.net/guide/");
+    expect(docsUrl).toBe("https://ratexp-core.westeurope.cloudapp.azure.com/guide/");
   });
 
   it("opens the dev docs in the dev copy, whose app id ends in .dev", async () => {

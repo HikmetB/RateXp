@@ -1,7 +1,7 @@
 # docs-server
 
 docs-server builds the markdown files of the repo into the RateXp docs site. core serves the
-docs site at [/guide/](https://ratexp-core.azurewebsites.net/guide/).
+docs site at [/guide/](https://ratexp-core.westeurope.cloudapp.azure.com/guide/).
 
 - **No copies:** docs-server holds no copy of a page. The hook `add_repo_pages.py` reads each
   page that the nav in `mkdocs.yml` names, from the location of the page in the repo.

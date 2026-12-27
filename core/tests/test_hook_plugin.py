@@ -29,7 +29,7 @@ from test_hook import (
 from test_hook_cursor import CursorHook
 from test_hook_session import SessionHook
 
-HOSTED_URL = "https://ratexp-core.azurewebsites.net"
+HOSTED_URL = "https://ratexp-core.westeurope.cloudapp.azure.com"
 # An eval that only core's answer holds, so a survey that asks it came from there.
 ONLY_IN_SETTINGS = "plugin-only"
 SETTINGS_EVALS = {

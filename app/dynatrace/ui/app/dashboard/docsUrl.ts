@@ -6,6 +6,6 @@ import { environment } from "./loadDashboard";
 const CORE_URL =
   environment === "dev"
     ? "https://ratexp-dev-core.westeurope.cloudapp.azure.com"
-    : "https://ratexp-core.azurewebsites.net";
+    : "https://ratexp-core.westeurope.cloudapp.azure.com";
 
 export const docsUrl = `${CORE_URL}/guide/`;

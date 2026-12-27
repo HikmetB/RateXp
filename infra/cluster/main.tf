@@ -6,7 +6,7 @@
 #
 #   internet ──► one public IP per host ──► Traefik ──► core / app of each namespace
 #
-# The ingress (Traefik, cert-manager) and the public IPs are Kubernetes objects, in k8s/cluster/.
+# The ingress (Traefik, cert-manager) and the public IPs are Kubernetes objects, in infra/k8s/cluster/.
 
 # Made by infra/ (default workspace), which this root only reads: it never creates or deletes
 # the group or the registry.

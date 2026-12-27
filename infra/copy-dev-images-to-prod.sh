@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Give prod the images that you tested on dev, with no rebuild: prod then runs the same bytes.
 # Dev and prod run on the AKS cluster and pull from one registry. For each named image, the
-# script writes the tag that k8s/overlays/dev/kustomization.yaml names into
-# k8s/overlays/prod/kustomization.yaml, applies the prod overlay and waits for core and the
+# script writes the tag that infra/k8s/overlays/dev/kustomization.yaml names into
+# infra/k8s/overlays/prod/kustomization.yaml, applies the prod overlay and waits for core and the
 # app to roll out. The CronJobs (the seeder, and the retention, which runs core's image) take
 # the new image at their next run. The script prints each tag that prod ran before, which is
 # the rollback.
@@ -16,8 +16,8 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-DEV=$ROOT/k8s/overlays/dev/kustomization.yaml
-PROD=$ROOT/k8s/overlays/prod/kustomization.yaml
+DEV=$ROOT/infra/k8s/overlays/dev/kustomization.yaml
+PROD=$ROOT/infra/k8s/overlays/prod/kustomization.yaml
 NAMESPACE=ratexp-prod
 
 usage() {
@@ -55,10 +55,10 @@ for image in "$@"; do
   after=$(tag_in "$image" "$DEV")
   set_prod_tag "$image" "$after"
   echo "$image: prod $before -> $after. To roll back, write $before as its newTag in" \
-    "k8s/overlays/prod/kustomization.yaml and run kubectl apply -k k8s/overlays/prod."
+    "infra/k8s/overlays/prod/kustomization.yaml and run kubectl apply -k infra/k8s/overlays/prod."
 done
 
-kubectl apply -k "$ROOT/k8s/overlays/prod"
+kubectl apply -k "$ROOT/infra/k8s/overlays/prod"
 for image in "$@"; do
   case $image in
     core | app) kubectl -n "$NAMESPACE" rollout status "deployment/$image" --timeout=10m ;;

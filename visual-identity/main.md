@@ -218,7 +218,7 @@ h2{display:inline-block;font-size:13px;line-height:1.5;padding:7px 11px;
 
 ## 8. Applying it to MkDocs Material (the RateXp guide)
 
-The guide (ratexp-core.azurewebsites.net/guide/) already draws everything from variables
+The guide (ratexp-core.westeurope.cloudapp.azure.com/guide/) already draws everything from variables
 in its `ratexp.css`, one block per scheme. To bring it onto this identity, set those
 variables as below. Its layout rules (cards on the navy page, header bars, code boxes)
 can stay as they are.

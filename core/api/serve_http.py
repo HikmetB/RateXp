@@ -57,7 +57,7 @@ SDK_PY = CORE_DIR / "sdk" / "python" / "ratexp.py"
 SDK_TS = CORE_DIR / "sdk" / "typescript" / "ratexp.ts"
 # The hosted core's address, a double-quoted literal once in each SDK file: the default that
 # pip and npm ship. A download from this core gets this core's own address in its place.
-SDK_CORE_URL_LITERAL = '"https://ratexp-core.azurewebsites.net"'
+SDK_CORE_URL_LITERAL = '"https://ratexp-core.westeurope.cloudapp.azure.com"'
 
 logger = logging.getLogger(__name__)
 

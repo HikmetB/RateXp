@@ -49,7 +49,7 @@ See [Anyone](../README.md#or-anyone-connects-the-ratexp-mcp-to-their-ai-app) in 
 <!-- /shared -->
 
 - **Your own core:** If you run your own core, replace
-  `https://ratexp-core.azurewebsites.net` with the address of your core.
+  `https://ratexp-core.westeurope.cloudapp.azure.com` with the address of your core.
 
 ## Tools and prompt: what the AI of the app gets
 

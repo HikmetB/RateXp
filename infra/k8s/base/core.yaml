@@ -87,7 +87,7 @@ spec:
       port: 8000
       targetPort: http
 ---
-# The overlay puts the environment's host into both places, which k8s/cluster/public-ips.yaml
+# The overlay puts the environment's host into both places, which infra/k8s/cluster/public-ips.yaml
 # gives a public IP with that Azure DNS name.
 apiVersion: networking.k8s.io/v1
 kind: Ingress

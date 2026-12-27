@@ -5,9 +5,9 @@
 
 <p align="center">
   <a href="https://github.com/HikmetB1/RateXp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HikmetB1/RateXp/ci.yml?branch=main&style=flat-square&label=CI&labelColor=30363d&logo=github&logoColor=white" alt="CI status"></a>
-  <a href="https://ratexp-app.azurewebsites.net/"><img src="https://img.shields.io/badge/RateXp%20app-dashboard-8957e5?style=flat-square&labelColor=30363d" alt="The RateXp app dashboard"></a>
-  <a href="https://ratexp-app.azurewebsites.net/"><img src="https://img.shields.io/badge/status-live-3fb950?style=flat-square&labelColor=30363d" alt="Service status: live"></a>
-  <a href="https://ratexp-core.azurewebsites.net/guide/"><img src="https://img.shields.io/badge/docs-guide-ff8a1e?style=flat-square&labelColor=30363d" alt="Docs: the RateXp docs site"></a>
+  <a href="https://ratexp-app.westeurope.cloudapp.azure.com/"><img src="https://img.shields.io/badge/RateXp%20app-dashboard-8957e5?style=flat-square&labelColor=30363d" alt="The RateXp app dashboard"></a>
+  <a href="https://ratexp-app.westeurope.cloudapp.azure.com/"><img src="https://img.shields.io/badge/status-live-3fb950?style=flat-square&labelColor=30363d" alt="Service status: live"></a>
+  <a href="https://ratexp-core.westeurope.cloudapp.azure.com/guide/"><img src="https://img.shields.io/badge/docs-guide-ff8a1e?style=flat-square&labelColor=30363d" alt="Docs: the RateXp docs site"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-source%20available-1f6feb?style=flat-square&labelColor=30363d" alt="License: RateXp Source Available License 1.0"></a>
 </p>
 
@@ -247,13 +247,13 @@ that the person answers. After a yes of the person, the AI also stores the conve
    **Claude Code:**
 
    ```bash
-   claude mcp add --transport http ratexp https://ratexp-core.azurewebsites.net/mcp
+   claude mcp add --transport http ratexp https://ratexp-core.westeurope.cloudapp.azure.com/mcp
    ```
 
    **Other AI apps:**
 
    Add a custom connector or an MCP server with the address
-   `https://ratexp-core.azurewebsites.net/mcp`.
+   `https://ratexp-core.westeurope.cloudapp.azure.com/mcp`.
 
 2. **Rate:** Ask the AI to rate at any time. In Claude Code, type this command:
 
@@ -450,7 +450,7 @@ For each panel, filter and download, see
   <img src="./assets/dashboard.png" alt="The RateXp app in the Query & table view" width="720">
 </p>
 
-The [RateXp app](https://ratexp-app.azurewebsites.net/) is one of the destinations: the RateXp
+The [RateXp app](https://ratexp-app.westeurope.cloudapp.azure.com/) is one of the destinations: the RateXp
 app shows the feedback that core writes with the `app_be_psql` write adapter, when the feedback
 arrives. The RateXp app has these views:
 
@@ -480,7 +480,7 @@ RateXp has the [RateXp Source Available License 1.0](./LICENSE). The license is
 source-available. RateXp is not open source.
 
 - **Hosted service, free, with no time limit:** Install RateXp, and send ratings and
-  conversations to the [live dashboard](https://ratexp-app.azurewebsites.net/). One person or
+  conversations to the [live dashboard](https://ratexp-app.westeurope.cloudapp.azure.com/). One person or
   a full team can use the hosted service, with no data limit. The
   [Terms of Service](./TERMS.md) apply.
 - **Your own copy, 30-day trial:** Read, run, change and deploy RateXp on your own machines,
@@ -497,4 +497,4 @@ source-available. RateXp is not open source.
 ---
 
 To run RateXp yourself or to contribute, see the
-[docs](https://ratexp-core.azurewebsites.net/guide/) and [CONTRIBUTING.md](./CONTRIBUTING.md).
+[docs](https://ratexp-core.westeurope.cloudapp.azure.com/guide/) and [CONTRIBUTING.md](./CONTRIBUTING.md).

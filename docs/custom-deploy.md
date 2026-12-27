@@ -116,7 +116,7 @@ not keep a database password anywhere.
 | `bluebox_*` | The OTLP endpoint and the token of the `bluebox` destination of core. |
 | `dynatrace_*` | The tenant URL and the token of the `app_be_dynatrace` destination of core, and the apps host that the app reads when the Dynatrace read source is on. |
 | `aks_*` | The AKS cluster that the environment also runs on: `aks_cluster_name` and `aks_resource_group`. See [Kubernetes](#kubernetes-run-an-environment-on-aks). |
-| `web_apps` | What the web apps run: `"app"` (core, the app and the Functions, the default), `"forward"` (only forward each request to the cluster, see [Kubernetes](#kubernetes-run-an-environment-on-aks)) or `"none"`. |
+| `web_apps` | What the web apps run: `"app"` (core, the app and the Functions, the default) or `"none"`, for an environment that runs on the AKS cluster (see [Kubernetes](#kubernetes-run-an-environment-on-aks)). |
 
 After you change a value:
 
@@ -167,11 +167,12 @@ retention and the seeder run as CronJobs. Dev and prod run on the cluster.
   resource group of prod (`rg-ratexp`), and lets its nodes pull the images from the registry
   of prod (`ratexpacr`). When `aks_cluster_name` names the cluster, the stack in `infra/` gives
   the pods of the environment their identities and their access.
-- **Kubernetes objects:** [`k8s/cluster/`](../k8s/cluster/) holds what the environments share:
-  the Let's Encrypt issuer and one public IP for each host. [`k8s/base/`](../k8s/base/) holds
-  core, the app and the retention, and [`k8s/components/seeder/`](../k8s/components/seeder/)
-  holds the seeder. The overlay of each environment in [`k8s/overlays/`](../k8s/overlays/)
-  sets the namespace, the hosts, the image tags and the seeder schedule.
+- **Kubernetes objects:** [`infra/k8s/cluster/`](../infra/k8s/cluster/) holds what the
+  environments share: the Let's Encrypt issuer and one public IP for each host.
+  [`infra/k8s/base/`](../infra/k8s/base/) holds core, the app and the retention, and
+  [`infra/k8s/components/seeder/`](../infra/k8s/components/seeder/) holds the seeder. The
+  overlay of each environment in [`infra/k8s/overlays/`](../infra/k8s/overlays/) sets the
+  namespace, the hosts, the image tags and the seeder schedule.
 - **URLs:** Each host is the Azure DNS name of its public IP, after the name of the web app:
   `https://ratexp-dev-core.westeurope.cloudapp.azure.com`. Let's Encrypt gives each host its
   certificate.
@@ -180,16 +181,6 @@ retention and the seeder run as CronJobs. Dev and prod run on the cluster.
   a password or a key.
 - **Image tags:** The overlay names each image by the commit that the image is built from.
 - **Retention:** The retention CronJob runs the image of core.
-- **Old URLs:** With `web_apps = "forward"`, the core and app web apps of the environment run
-  only the forwarder of [`infra/forwarder/`](../infra/forwarder/). The core web app passes
-  each request on to the cluster, so its `azurewebsites.net` URL keeps working for the
-  installed hooks and SDKs, and core keeps handing out that URL. The app web app sends each
-  browser on to the dashboard on the cluster: through a proxy, the live updates of one open
-  dashboard would send about 300 MB a day. With `plan_sku = "F1"`, the
-  forwarders cost nothing, but each web app can send only 165 MB a day. Over that, Azure
-  answers 403 until 00:00 UTC. The CronJob of
-  [`k8s/components/forwarder-ping/`](../k8s/components/forwarder-ping/) calls each forwarder
-  every 10 minutes, so that the Free plan does not put it to sleep. Prod's web apps forward.
 
 #### Create the cluster: one time
 
@@ -218,24 +209,14 @@ retention and the seeder run as CronJobs. Dev and prod run on the cluster.
    helm upgrade --install cert-manager oci://quay.io/jetstack/charts/cert-manager --version v1.21.3 --namespace cert-manager --create-namespace --set crds.enabled=true
    ```
 
-   - **Forwarders:** Traefik replaces the caller's IP with the forwarder's IP, so that all the
-     callers of a forwarder share one rate limit of core. When an environment forwards, let
-     Traefik trust the IPs of the forwarders (`terraform output -raw forwarder_outbound_ips` of
-     that environment). Then core sees each caller's IP:
-
-     ```bash
-     IPS=$(terraform -chdir=infra output -raw forwarder_outbound_ips)
-     helm upgrade traefik oci://ghcr.io/traefik/helm/traefik --version 43.2.0 --namespace traefik --set service.spec.type=ClusterIP --set "ports.web.forwardedHeaders.trustedIPs={$IPS}" --set "ports.websecure.forwardedHeaders.trustedIPs={$IPS}"
-     ```
-
 4. **Create the issuer and the public IPs.** Run this command in the repo root:
 
    ```bash
-   kubectl apply -k k8s/cluster
+   kubectl apply -k infra/k8s/cluster
    ```
 
    - **Each new environment:** Add a Service for each of its two hosts to
-     `k8s/cluster/public-ips.yaml`. Then run the command again.
+     `infra/k8s/cluster/public-ips.yaml`. Then run the command again.
 
 #### Put an environment on the cluster
 
@@ -247,8 +228,8 @@ Run the commands in `infra/`, with the workspace of the environment selected (`T
    environment:
 
    ```bash
-   terraform output -raw k8s_infra_env > ../k8s/overlays/dev/infra.env
-   terraform output -raw k8s_secrets_env > ../k8s/overlays/dev/secrets.env
+   terraform output -raw k8s_infra_env > k8s/overlays/dev/infra.env
+   terraform output -raw k8s_secrets_env > k8s/overlays/dev/secrets.env
    ```
 
 3. **Give the pods access to the database.** Run
@@ -268,16 +249,9 @@ Run the commands in `infra/`, with the workspace of the environment selected (`T
 5. **Start the pods.** Run this command in the repo root:
 
    ```bash
-   kubectl apply -k k8s/overlays/dev
+   kubectl apply -k infra/k8s/overlays/dev
    ```
 
-6. **Forward the web apps (optional).** When the web apps of the environment ran RateXp, set
-   `web_apps = "forward"` and run `terraform apply`. The web apps then run the forwarder, and
-   their Functions go: the CronJobs of the cluster run the seeder and the retention. Write
-   the env files of step 2 again, because `infra.env` now also holds `forwarder_urls`, and
-   add `../../components/forwarder-ping` to the `components` of the overlay. Then set
-   `plan_sku = "F1"` and run `terraform apply` again. The Free plan has no Always On: first
-   turn it off on both web apps (`az webapp config set --always-on false`).
 
 ### Dev environment: test a change before prod
 

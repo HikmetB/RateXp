@@ -13,11 +13,11 @@ components:
 images:
   - name: core
     newName: ratexpacr.azurecr.io/core
-    newTag: ab6c9b6
+    newTag: 8812cae
   # The pitch deck add-on on top (pitch-deck/deploy/deploy.sh dev <tag>, private repo).
   - name: app
     newName: ratexpacr.azurecr.io/app
-    newTag: ab6c9b6-pitch-2b7c11a
+    newTag: 8812cae-pitch-54f59ce
   - name: seeder
     newName: ratexpacr.azurecr.io/seeder
     newTag: ab6c9b6

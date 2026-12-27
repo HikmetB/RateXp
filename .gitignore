@@ -17,6 +17,8 @@ dist/
 .env
 *.tfvars
 !*.tfvars.example
+# Terraform writes these per environment (k8s_infra_env, k8s_secrets_env outputs)
+/k8s/overlays/*/*.env
 
 # Terraform
 .terraform/

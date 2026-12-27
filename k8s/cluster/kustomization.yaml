@@ -1,0 +1,7 @@
+# What every environment on the cluster shares, on top of the Traefik and cert-manager Helm
+# releases: the Let's Encrypt issuer and the public IPs.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cluster-issuer.yaml
+  - public-ips.yaml

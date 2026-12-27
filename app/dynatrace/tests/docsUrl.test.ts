@@ -11,6 +11,6 @@ describe("docsUrl", () => {
     vi.doMock("@dynatrace-sdk/app-environment", () => ({ getAppId: () => "my.ratexp.dev" }));
     const devCopy = await import("../ui/app/dashboard/docsUrl");
     vi.doUnmock("@dynatrace-sdk/app-environment");
-    expect(devCopy.docsUrl).toBe("https://ratexp-dev-core.azurewebsites.net/guide/");
+    expect(devCopy.docsUrl).toBe("https://ratexp-dev-core.westeurope.cloudapp.azure.com/guide/");
   });
 });

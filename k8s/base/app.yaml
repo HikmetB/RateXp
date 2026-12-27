@@ -1,0 +1,92 @@
+# app: the dashboard (read-only API + UI), behind the shared Traefik at its own host.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: app
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app
+  template:
+    metadata:
+      labels:
+        app: app
+        azure.workload.identity/use: "true"
+    spec:
+      serviceAccountName: app
+      containers:
+        - name: app
+          image: app
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: AZURE_CLIENT_ID
+              valueFrom: {configMapKeyRef: {name: infra, key: app_client_id}}
+            - name: RATEXP_DB_AUTH
+              value: entra
+            - name: DATABASE_URL
+              valueFrom: {configMapKeyRef: {name: infra, key: app_database_url}}
+            - name: RATEXP_ENV
+              value: prod
+            # Same origin: app serves the UI itself.
+            - name: RATEXP_CORS_ORIGINS
+              valueFrom: {configMapKeyRef: {name: infra, key: app_public_url}}
+            - name: RATEXP_CORE_URL
+              valueFrom: {configMapKeyRef: {name: infra, key: core_public_url}}
+            # Only the credentials of the Dynatrace read source; app/ratexp/config.yaml selects it.
+            - name: DT_QUERY_URL
+              valueFrom: {configMapKeyRef: {name: infra, key: dynatrace_query_url}}
+            - name: DT_ACCESS_TOKEN
+              valueFrom: {secretKeyRef: {name: tokens, key: dynatrace_access_token}}
+          resources:
+            requests: {cpu: 50m, memory: 192Mi}
+            limits: {memory: 512Mi}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 4
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+spec:
+  selector:
+    app: app
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [app.invalid]
+      secretName: app-tls
+  rules:
+    - host: app.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: app
+                port: {name: http}

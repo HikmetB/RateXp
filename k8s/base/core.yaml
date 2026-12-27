@@ -1,0 +1,112 @@
+# core: the public ingestion service, behind the shared Traefik at its own host.
+# The ConfigMap "infra" and the Secret "tokens" come from the overlay (infra.env, secrets.env).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: core
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: core
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: core
+  template:
+    metadata:
+      labels:
+        app: core
+        # The AKS webhook mounts the service account's federated token, which the identity
+        # whose client id is AZURE_CLIENT_ID trades for its Entra tokens (DefaultAzureCredential).
+        azure.workload.identity/use: "true"
+    spec:
+      serviceAccountName: core
+      containers:
+        - name: core
+          image: core
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: AZURE_CLIENT_ID
+              valueFrom: {configMapKeyRef: {name: infra, key: core_client_id}}
+            - name: RATEXP_DB_AUTH
+              value: entra
+            - name: DATABASE_URL
+              valueFrom: {configMapKeyRef: {name: infra, key: core_database_url}}
+            - name: RATEXP_PUBLIC_URL
+              valueFrom: {configMapKeyRef: {name: infra, key: core_public_url}}
+            - name: RATEXP_REDACTION_PROVIDER
+              valueFrom: {configMapKeyRef: {name: infra, key: redaction_provider}}
+            - name: AZURE_OPENAI_ENDPOINT
+              valueFrom: {configMapKeyRef: {name: infra, key: labeling_openai_endpoint}}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              valueFrom: {configMapKeyRef: {name: infra, key: otel_resource_attributes}}
+            - name: DT_TENANT_URL
+              valueFrom: {configMapKeyRef: {name: infra, key: dynatrace_tenant_url}}
+            - name: DT_ACCESS_TOKEN
+              valueFrom: {secretKeyRef: {name: tokens, key: dynatrace_access_token}}
+            - name: PHOENIX_COLLECTOR_ENDPOINT
+              valueFrom: {configMapKeyRef: {name: infra, key: phoenix_collector_endpoint}}
+            - name: PHOENIX_API_KEY
+              valueFrom: {secretKeyRef: {name: tokens, key: phoenix_api_key}}
+            - name: PHOENIX_PROJECT_NAME
+              valueFrom: {configMapKeyRef: {name: infra, key: phoenix_project_name}}
+            - name: BLUEBOX_OTLP_ENDPOINT
+              valueFrom: {configMapKeyRef: {name: infra, key: bluebox_otlp_endpoint}}
+            - name: BLUEBOX_OTLP_TOKEN
+              valueFrom: {secretKeyRef: {name: tokens, key: bluebox_otlp_token}}
+          resources:
+            requests: {cpu: 250m, memory: 768Mi}
+            limits: {memory: 1536Mi}
+          # core answers /healthz while Presidio still loads its models in the background.
+          startupProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 4
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: core
+spec:
+  selector:
+    app: core
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+# The overlay puts the environment's host into both places, which k8s/cluster/public-ips.yaml
+# gives a public IP with that Azure DNS name.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: core
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [core.invalid]
+      secretName: core-tls
+  rules:
+    - host: core.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: core
+                port: {name: http}

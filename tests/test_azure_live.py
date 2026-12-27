@@ -1,10 +1,10 @@
-"""Opt-in checks against the *deployed* Azure web apps.
+"""Opt-in checks against a *deployed* core and app on Azure.
 
 These never run by default. Enable them only when you have a live environment:
 
     export RATEXP_AZURE_LIVE=1
-    export RATEXP_AZURE_CORE_URL=https://ratexp-dev-core.azurewebsites.net
-    export RATEXP_AZURE_APP_URL=https://ratexp-dev-app.azurewebsites.net
+    export RATEXP_AZURE_CORE_URL=https://ratexp-dev-core.westeurope.cloudapp.azure.com
+    export RATEXP_AZURE_APP_URL=https://ratexp-dev-app.westeurope.cloudapp.azure.com
 
 Without those, every test here is skipped so normal/CI runs stay green.
 

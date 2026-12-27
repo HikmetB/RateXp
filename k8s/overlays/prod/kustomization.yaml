@@ -1,0 +1,44 @@
+# RateXp prod on the shared AKS cluster. infra.env and secrets.env are gitignored: Terraform's
+# default workspace writes them (outputs k8s_infra_env and k8s_secrets_env). The web apps
+# ratexp-core and ratexp-app forward each request here (web_apps = "forward" in infra/), so the
+# azurewebsites.net URLs that the installed hooks and SDKs name keep working.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ratexp-prod
+resources:
+  - namespace.yaml
+  - ../../base
+components:
+  - ../../components/seeder
+  - ../../components/forwarder-ping
+# The commit that each image is built from, in the one registry of dev and prod.
+images:
+  - name: core
+    newName: ratexpacr.azurecr.io/core
+    newTag: 29d975a
+  # The pitch deck add-on on top (pitch-deck/deploy/deploy.sh, private repo).
+  - name: app
+    newName: ratexpacr.azurecr.io/app
+    newTag: 29d975a-pitch-2b7c11a
+  - name: seeder
+    newName: ratexpacr.azurecr.io/seeder
+    newTag: 81baa93
+configMapGenerator:
+  - name: infra
+    envs: [infra.env]
+secretGenerator:
+  - name: tokens
+    envs: [secrets.env]
+patches:
+  - target: {kind: Ingress, name: core}
+    patch: |-
+      - {op: replace, path: /spec/rules/0/host, value: ratexp-core.westeurope.cloudapp.azure.com}
+      - {op: replace, path: /spec/tls/0/hosts/0, value: ratexp-core.westeurope.cloudapp.azure.com}
+  - target: {kind: Ingress, name: app}
+    patch: |-
+      - {op: replace, path: /spec/rules/0/host, value: ratexp-app.westeurope.cloudapp.azure.com}
+      - {op: replace, path: /spec/tls/0/hosts/0, value: ratexp-app.westeurope.cloudapp.azure.com}
+  # Every 3 minutes, two runs per tick: the demo rows of the dashboards.
+  - target: {kind: CronJob, name: seed-.*}
+    patch: |-
+      - {op: replace, path: /spec/schedule, value: "*/3 * * * *"}

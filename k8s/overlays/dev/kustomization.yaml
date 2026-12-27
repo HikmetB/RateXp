@@ -1,0 +1,42 @@
+# RateXp dev on the shared AKS cluster. infra.env and secrets.env are gitignored: Terraform's
+# dev workspace writes them (outputs k8s_infra_env and k8s_secrets_env).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ratexp-dev
+resources:
+  - namespace.yaml
+  - ../../base
+components:
+  - ../../components/seeder
+# The commit that each image is built from, in the one registry of dev and prod. latest there
+# is what prod's web apps run: dev never pushes it.
+images:
+  - name: core
+    newName: ratexpacr.azurecr.io/core
+    newTag: ab6c9b6
+  # The pitch deck add-on on top (pitch-deck/deploy/deploy.sh dev <tag>, private repo).
+  - name: app
+    newName: ratexpacr.azurecr.io/app
+    newTag: ab6c9b6-pitch-2b7c11a
+  - name: seeder
+    newName: ratexpacr.azurecr.io/seeder
+    newTag: ab6c9b6
+configMapGenerator:
+  - name: infra
+    envs: [infra.env]
+secretGenerator:
+  - name: tokens
+    envs: [secrets.env]
+patches:
+  - target: {kind: Ingress, name: core}
+    patch: |-
+      - {op: replace, path: /spec/rules/0/host, value: ratexp-dev-core.westeurope.cloudapp.azure.com}
+      - {op: replace, path: /spec/tls/0/hosts/0, value: ratexp-dev-core.westeurope.cloudapp.azure.com}
+  - target: {kind: Ingress, name: app}
+    patch: |-
+      - {op: replace, path: /spec/rules/0/host, value: ratexp-dev-app.westeurope.cloudapp.azure.com}
+      - {op: replace, path: /spec/tls/0/hosts/0, value: ratexp-dev-app.westeurope.cloudapp.azure.com}
+  # Every 3 hours: each run costs model credits.
+  - target: {kind: CronJob, name: seed-.*}
+    patch: |-
+      - {op: replace, path: /spec/schedule, value: "0 */3 * * *"}

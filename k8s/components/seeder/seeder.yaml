@@ -1,0 +1,105 @@
+# The demo seeder: one CronJob for a skill run and one for a session run, as the two timers
+# of seeder/azure_function/ fire them, so a slow skill run never holds up the session run. The
+# overlay sets the schedule of both; each run costs model credits.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: seeder
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: seed-skill
+spec:
+  schedule: "0 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      # seed_once never raises: a failed run is logged and the next tick tries again.
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            azure.workload.identity/use: "true"
+        spec:
+          serviceAccountName: seeder
+          restartPolicy: Never
+          containers:
+            - name: seeder
+              image: seeder
+              # The Functions image holds the code at its script root; this runs one round
+              # without the Functions host, as docker-compose.yml's `seed` service does.
+              workingDir: /home/site/wwwroot
+              command:
+                - python3
+                - -c
+                - |
+                  import logging
+                  logging.basicConfig(level=logging.INFO)
+                  from api.seed_once import seed_skill_once
+                  seed_skill_once()
+              env:
+                - name: AZURE_CLIENT_ID
+                  valueFrom: {configMapKeyRef: {name: infra, key: seeder_client_id}}
+                # core of the same namespace, without the round trip through the public IP.
+                - name: RATEXP_CORE_URL
+                  value: http://core:8000
+                - name: MODEL
+                  valueFrom: {configMapKeyRef: {name: infra, key: seeder_model}}
+                - name: AZURE_OPENAI_ENDPOINT
+                  valueFrom: {configMapKeyRef: {name: infra, key: seeder_openai_endpoint}}
+                - name: OPENAI_API_VERSION
+                  valueFrom: {configMapKeyRef: {name: infra, key: openai_api_version}}
+              resources:
+                requests: {cpu: 100m, memory: 384Mi}
+                limits: {memory: 1Gi}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: seed-session
+spec:
+  schedule: "0 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            azure.workload.identity/use: "true"
+        spec:
+          serviceAccountName: seeder
+          restartPolicy: Never
+          containers:
+            - name: seeder
+              image: seeder
+              workingDir: /home/site/wwwroot
+              command:
+                - python3
+                - -c
+                - |
+                  import logging
+                  logging.basicConfig(level=logging.INFO)
+                  from api.seed_once import seed_session_once
+                  seed_session_once()
+              env:
+                - name: AZURE_CLIENT_ID
+                  valueFrom: {configMapKeyRef: {name: infra, key: seeder_client_id}}
+                - name: RATEXP_CORE_URL
+                  value: http://core:8000
+                - name: MODEL
+                  valueFrom: {configMapKeyRef: {name: infra, key: seeder_model}}
+                - name: AZURE_OPENAI_ENDPOINT
+                  valueFrom: {configMapKeyRef: {name: infra, key: seeder_openai_endpoint}}
+                - name: OPENAI_API_VERSION
+                  valueFrom: {configMapKeyRef: {name: infra, key: openai_api_version}}
+              resources:
+                requests: {cpu: 100m, memory: 384Mi}
+                limits: {memory: 1Gi}

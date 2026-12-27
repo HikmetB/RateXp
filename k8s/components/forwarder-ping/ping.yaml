@@ -1,0 +1,39 @@
+# Calls the health page of each forwarder every 10 minutes, through the forwarder and back to
+# this cluster. An app on a Free App Service plan sleeps after about 20 minutes without a
+# request, and its first request then waits for the app to start. A failed call also shows a
+# broken forwarder as a failed job. The URLs come from Terraform (forwarder_urls in infra.env).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ping-forwarders
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            # core's image, which the node has already: Python, and no other image to keep.
+            - name: ping
+              image: core
+              command:
+                - python
+                - -c
+                - |
+                  import os, urllib.request
+                  for url in os.environ["FORWARDER_URLS"].split():
+                      with urllib.request.urlopen(url, timeout=120) as reply:
+                          print(url, reply.status)
+              env:
+                - name: FORWARDER_URLS
+                  valueFrom: {configMapKeyRef: {name: infra, key: forwarder_urls}}
+              resources:
+                requests: {cpu: 10m, memory: 64Mi}
+                limits: {memory: 256Mi}

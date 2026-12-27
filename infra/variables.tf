@@ -22,13 +22,53 @@ variable "location" {
 }
 
 variable "plan_sku" {
-  description = "App Service Plan SKU shared by core, app and the Functions (retention, and the seeder when enable_seeder). B1 is the cheapest that runs custom containers; production runs all four on B2."
+  description = "App Service Plan SKU shared by core, app and the Functions (retention, and the seeder when enable_seeder). B1 is the cheapest that runs core with its Presidio models. With web_apps = \"forward\", F1 (free) runs the two forwarders, as in production since 2026-12-17."
   type        = string
   default     = "B1"
 }
 
+variable "web_apps" {
+  description = "What the web apps run. \"app\": core, the app and the Functions run on App Service. \"forward\": the core and app web apps only pass each request to the same environment on the AKS cluster (needs aks_cluster_name), so their azurewebsites.net URLs keep working; no Functions. \"none\": no App Service at all."
+  type        = string
+  default     = "app"
+  validation {
+    condition     = contains(["app", "forward", "none"], var.web_apps)
+    error_message = "web_apps must be \"app\", \"forward\" or \"none\"."
+  }
+}
+
+variable "shared_resource_group" {
+  description = "Name of an existing resource group (non-default environments) that holds the registry of shared_acr_name and the Azure OpenAI account of shared_openai_account_name. This environment then makes no group of its own and puts its own few resources (pod identities, forwarders) into this one. Empty makes the group rg-<name>."
+  type        = string
+  default     = ""
+}
+
+variable "shared_acr_name" {
+  description = "Name of an existing container registry in shared_resource_group to pull the images from, in place of a registry of this environment's own. Each environment then runs its own tags of the same images."
+  type        = string
+  default     = ""
+}
+
+variable "shared_openai_account_name" {
+  description = "Name of an existing Azure OpenAI account in shared_resource_group, with the deployments of seeder_model and labeling_model, for the seeder and core's labeling, in place of an account of this environment's own."
+  type        = string
+  default     = ""
+}
+
+variable "aks_cluster_name" {
+  description = "The shared AKS cluster of infra/cluster/ to also run this environment on, in the namespace <project>-<environment> (ratexp-prod for the default). Makes the identities and the access of its pods; the pods themselves are in k8s/. Empty runs nothing on Kubernetes."
+  type        = string
+  default     = ""
+}
+
+variable "aks_resource_group" {
+  description = "Resource group of the cluster named in aks_cluster_name."
+  type        = string
+  default     = ""
+}
+
 variable "image_tag" {
-  description = "Tag of the core/app images in ACR that the web apps run."
+  description = "Tag of the images in ACR that the web apps run: core and app, or the forwarder (infra/forwarder/) with web_apps = \"forward\"."
   type        = string
   default     = "latest"
 }

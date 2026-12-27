@@ -6,9 +6,9 @@ Never runs by default. Turn it on after deploying a change to the plugins' files
     RATEXP_PROD_AGENTS=1 uv run --no-project --with-requirements tests/requirements.txt \\
         pytest tests/test_agents_production.py -v
 
-RATEXP_AGENTS_ENVIRONMENT=dev runs the same checks on dev (ratexp-dev-core and
-ratexp-dev-app), before the tested images are copied to prod; "production" below then
-means dev.
+RATEXP_AGENTS_ENVIRONMENT=dev runs the same checks on dev (core and app in the namespace
+ratexp-dev of the AKS cluster), before the tested images are copied to prod; "production"
+below then means dev.
 
 Each test loads the RateXp plugin into the agent for the session (`--plugin-dir`), as an
 install loads it, runs the agent in a scratch project with `-p`, types /ratexp:rate,
@@ -51,13 +51,19 @@ pytestmark = pytest.mark.skipif(
     " (or on dev, with RATEXP_AGENTS_ENVIRONMENT=dev)",
 )
 
-# The name base that infra/main.tf gives each environment's web apps.
-NAME_BASES = {"prod": "ratexp", "dev": "ratexp-dev"}
+# The public URLs of core and app in each environment: prod's web apps (infra/ outputs
+# core_url, app_url) and dev on the AKS cluster (aks_core_url, aks_app_url).
+URLS = {
+    "prod": ("https://ratexp-core.azurewebsites.net", "https://ratexp-app.azurewebsites.net"),
+    "dev": (
+        "https://ratexp-dev-core.westeurope.cloudapp.azure.com",
+        "https://ratexp-dev-app.westeurope.cloudapp.azure.com",
+    ),
+}
 ENVIRONMENT = os.environ.get("RATEXP_AGENTS_ENVIRONMENT", "prod")
-if ENVIRONMENT not in NAME_BASES:
-    raise pytest.UsageError(f"RATEXP_AGENTS_ENVIRONMENT must be one of {', '.join(NAME_BASES)}")
-CORE_URL = f"https://{NAME_BASES[ENVIRONMENT]}-core.azurewebsites.net"
-APP_URL = f"https://{NAME_BASES[ENVIRONMENT]}-app.azurewebsites.net"
+if ENVIRONMENT not in URLS:
+    raise pytest.UsageError(f"RATEXP_AGENTS_ENVIRONMENT must be one of {', '.join(URLS)}")
+CORE_URL, APP_URL = URLS[ENVIRONMENT]
 # The agents' turns, kept short and cheap; ten minutes covers a slow model.
 AGENT_TIMEOUT = 600
 CLAUDE_MODEL = os.environ.get("RATEXP_LIVE_CLAUDE_MODEL", "haiku")

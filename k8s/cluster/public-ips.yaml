@@ -1,0 +1,72 @@
+# One public IP for each host, all into the one Traefik: an Azure IP has one DNS name
+# (<label>.<location>.cloudapp.azure.com), and Traefik routes each host to its namespace by
+# the Ingress of the overlay. The labels are the web app names, as infra/ derives the URLs.
+# externalTrafficPolicy Local keeps the caller's IP, so that core limits the rate of each
+# caller, not of all callers together.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ratexp-dev-core
+  namespace: traefik
+  annotations:
+    service.beta.kubernetes.io/azure-dns-label-name: ratexp-dev-core
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/instance: traefik-traefik
+  ports:
+    - {name: http, port: 80, targetPort: web}
+    - {name: https, port: 443, targetPort: websecure}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ratexp-dev-app
+  namespace: traefik
+  annotations:
+    service.beta.kubernetes.io/azure-dns-label-name: ratexp-dev-app
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/instance: traefik-traefik
+  ports:
+    - {name: http, port: 80, targetPort: web}
+    - {name: https, port: 443, targetPort: websecure}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ratexp-core
+  namespace: traefik
+  annotations:
+    service.beta.kubernetes.io/azure-dns-label-name: ratexp-core
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/instance: traefik-traefik
+  ports:
+    - {name: http, port: 80, targetPort: web}
+    - {name: https, port: 443, targetPort: websecure}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ratexp-app
+  namespace: traefik
+  annotations:
+    service.beta.kubernetes.io/azure-dns-label-name: ratexp-app
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: traefik
+    app.kubernetes.io/instance: traefik-traefik
+  ports:
+    - {name: http, port: 80, targetPort: web}
+    - {name: https, port: 443, targetPort: websecure}

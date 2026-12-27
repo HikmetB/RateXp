@@ -1,0 +1,8 @@
+# One environment of RateXp, with no name, host or image tag of its own: an overlay in
+# overlays/ adds those, and the optional seeder of components/seeder/.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - core.yaml
+  - app.yaml
+  - retention.yaml

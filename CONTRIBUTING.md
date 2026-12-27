@@ -118,6 +118,11 @@ in docs/custom-deploy.md.
 │                               custom deploy), and the decision records in adr/
 ├── docs-server/                Builds the markdown of the repo into the docs site that core serves at /guide/
 ├── infra/                      Terraform stack for Azure: two web apps, the retention Function, PostgreSQL, a container registry and the optional extras
+│   ├── cluster/                The one AKS cluster that the environments share, each in a namespace of its own
+│   └── forwarder/              The image that a web app runs to pass each request on to the cluster (web_apps = "forward")
+├── k8s/                        The Kubernetes objects of an environment on the AKS cluster: base, the seeder and
+│                               forwarder-ping components, one overlay for each environment, and the ingress parts
+│                               that the environments share
 ├── tests/                      Whole-app integration tests (run against a live stack or a local stack)
 ├── .github/                    CI checks on each push and pull request, and the issue templates
 ├── assets/                     Images that the README shows (banner, demo GIFs, dashboard screenshot)
@@ -204,9 +209,9 @@ deployed systems: one against a deployed stack, and one with the real agents on 
     RATEXP_PROD_AGENTS=1 uv run --no-project --with-requirements tests/requirements.txt pytest tests/test_agents_production.py -v
     ```
 
-  - **Dev:** Run the test on dev (`ratexp-dev-core` and `ratexp-dev-app`) before you copy the
-    images to prod. Then run the test on production again. To run the test on dev, run this
-    command:
+  - **Dev:** Run the test on dev (core and the app in the namespace `ratexp-dev` of the AKS
+    cluster) before you copy the images to prod. Then run the test on production again. To
+    run the test on dev, run this command:
 
     ```bash
     RATEXP_PROD_AGENTS=1 RATEXP_AGENTS_ENVIRONMENT=dev uv run --no-project --with-requirements tests/requirements.txt pytest tests/test_agents_production.py -v

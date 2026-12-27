@@ -1,0 +1,57 @@
+# retention: the hourly delete of what core/config.yaml retention no longer keeps. It runs
+# core's own image, as the local `retention` profile of docker-compose.yml does, under an
+# identity whose database role may only read and delete (infra/grant-db-access.sql).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: retention
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: retention
+spec:
+  schedule: "0 * * * *"
+  # One run at a time, as the singleton timer of retention_function/ does.
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            azure.workload.identity/use: "true"
+        spec:
+          serviceAccountName: retention
+          restartPolicy: Never
+          containers:
+            - name: retention
+              image: core
+              command:
+                - python
+                - -c
+                - |
+                  import logging
+                  logging.basicConfig(level=logging.INFO)
+                  from modules.write.dispatch_to_adapters import delete_old_ratings_everywhere
+                  delete_old_ratings_everywhere()
+              env:
+                - name: AZURE_CLIENT_ID
+                  valueFrom: {configMapKeyRef: {name: infra, key: retention_client_id}}
+                - name: RATEXP_DB_AUTH
+                  value: entra
+                - name: DATABASE_URL
+                  valueFrom: {configMapKeyRef: {name: infra, key: retention_database_url}}
+                # Phoenix, the one other destination it deletes from; it skips Dynatrace and Bluebox.
+                - name: PHOENIX_COLLECTOR_ENDPOINT
+                  valueFrom: {configMapKeyRef: {name: infra, key: phoenix_collector_endpoint}}
+                - name: PHOENIX_API_KEY
+                  valueFrom: {secretKeyRef: {name: tokens, key: phoenix_api_key}}
+                - name: PHOENIX_PROJECT_NAME
+                  valueFrom: {configMapKeyRef: {name: infra, key: phoenix_project_name}}
+              resources:
+                requests: {cpu: 50m, memory: 256Mi}
+                limits: {memory: 1Gi}

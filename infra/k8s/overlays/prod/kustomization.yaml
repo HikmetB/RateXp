@@ -35,7 +35,8 @@ patches:
     patch: |-
       - {op: replace, path: /spec/rules/0/host, value: ratexp-app.westeurope.cloudapp.azure.com}
       - {op: replace, path: /spec/tls/0/hosts/0, value: ratexp-app.westeurope.cloudapp.azure.com}
-  # Every 3 minutes, two runs per tick: the demo rows of the dashboards.
+  # Every hour, two runs per tick: the demo rows of the dashboards. Each run costs model credits
+  # (every 3 minutes cost about EUR 285 a month).
   - target: {kind: CronJob, name: seed-.*}
     patch: |-
-      - {op: replace, path: /spec/schedule, value: "*/3 * * * *"}
+      - {op: replace, path: /spec/schedule, value: "0 * * * *"}

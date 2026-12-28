@@ -118,12 +118,15 @@ rating.
 The way of the conversation to core depends on the AI app:
 
 <!-- tabs -->
-**Claude Code and the Cursor CLI:**
+**Claude Code, the Cursor CLI and Grok Build:**
 
 - **Upload command:** `post_trajectory` without `messages` gives a shell command. The AI runs
   the command. The command finds the session file by `CLAUDE_CODE_SESSION_ID` or
   `CURSOR_CONVERSATION_ID`, and sends the session file to `/post-trajectory`. The session file
   does not go through the AI.
+- **Grok Build:** Grok Build is the new name of Cursor. Its CLI and its desktop app write the
+  Cursor session file under `~/.grok`, and the command looks there too. Grok Build can leave
+  the file empty: then the command sends nothing, and the AI writes the conversation out.
 - **Upload token:** The command holds a token for one upload, valid for 10 minutes.
 - **What core keeps:** core keeps the conversation before the rating. core removes the calls
   of the RateXp tools and the earlier ratings of the session.
@@ -133,6 +136,7 @@ The way of the conversation to core depends on the AI app:
 **Other AI apps:**
 
 - **Written copy:** The AI writes each message of the conversation into `messages`: the words
-  of the person, the answers of the AI, and each tool call with a short result. The copy is
-  the copy of the AI, not a record of the app.
+  of the person, the answers of the AI, and each tool call with a short result. The AI leaves
+  out all of the rating: the request to rate, its question what to rate, the evals and the
+  reply. The copy is the copy of the AI, not a record of the app.
 - **Long conversation:** The AI needs more time for a long conversation.

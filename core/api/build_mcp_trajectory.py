@@ -40,6 +40,9 @@ def atif_of_session_file(
     skill."""
     entries = [entry for entry in map(_parse_line, raw.splitlines()) if entry is not None]
     rounds = _rating_rounds(entries)
+    rating_being_stored = _rating_not_written_yet(entries, after=rounds[-1][1] if rounds else 0)
+    if rating_being_stored:
+        rounds.append(rating_being_stored)
     if not rounds:
         raise ValueError("the session file holds no rating of RateXp")
     # Everything before the newest rating, without the earlier ratings.
@@ -120,6 +123,16 @@ def _rating_rounds(entries: list[dict]) -> list[tuple[int, int]]:
         )
         rounds.append((_rating_start(entries, reply), end))
     return rounds
+
+
+def _rating_not_written_yet(entries: list[dict], after: int) -> tuple[int, int] | None:
+    """The rating that the upload command stores, when the file holds the evals but not yet
+    the post_eval calls: Grok Build writes a turn, the person's message too, only after the
+    turn ends, and the command runs in the turn that calls post_eval. So the file stops at
+    the evals or at the reply to them. None when no evals of RateXp end the file after
+    `after`, the end of the newest rating that the file holds."""
+    start = _rating_start(entries, len(entries))
+    return (start, len(entries)) if after <= start < len(entries) else None
 
 
 def _rating_start(entries: list[dict], reply: int) -> int:

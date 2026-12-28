@@ -232,10 +232,11 @@ async def post_trajectory(
     messages: Annotated[
         list[MessageToStore] | None,
         Field(
-            description="Leave out in Claude Code and the Cursor CLI: you get a command that "
-            "uploads the session file. Elsewhere, or when the command fails: every message of "
+            description="Leave out in Claude Code, the Cursor CLI and Grok Build: you get a "
+            "command that uploads the session file. Elsewhere, or when the command fails: every message of "
             "the conversation before the evals, in order and word for word, with each tool call "
-            "and a short result of it. Leave out the evals, the reply that rates them and the "
+            "and a short result of it. Leave out all of the rating: the person's request to "
+            "rate, your question what to rate, the evals, the reply that rates them and the "
             "calls of RateXp's tools."
         ),
     ] = None,
@@ -325,15 +326,20 @@ def _ingest_each(trajectories: list[Transcript]) -> None:
 
 def _upload_command(token: str) -> str:
     """The command that uploads the session file of Claude Code or the Cursor CLI, found by
-    the ID of the session that each puts in the environment of its shell."""
-    find = (
-        'ls ~/.claude/projects/*/"${CLAUDE_CODE_SESSION_ID:-none}".jsonl '
-        '~/.cursor/projects/*/agent-transcripts/"${CURSOR_CONVERSATION_ID:-none}"/*.jsonl '
-        "2>/dev/null | head -n 1"
+    the ID of the session that each puts in the environment of its shell. Cursor became Grok
+    Build: its CLI and its desktop app write Cursor's file under ~/.grok and set
+    CURSOR_CONVERSATION_ID too, and can leave the file empty, so the first file with content."""
+    cursor_file = 'agent-transcripts/"${CURSOR_CONVERSATION_ID:-none}"/*.jsonl'
+    files = (
+        '~/.claude/projects/*/"${CLAUDE_CODE_SESSION_ID:-none}".jsonl '
+        f"~/.cursor/projects/*/{cursor_file} "
+        f"~/.grok/agent-host/projects/*/{cursor_file} "
+        f"~/.grok/agent-host-daemon/projects/*/{cursor_file}"
     )
     return (
-        f'f=$({find}) && test -n "$f" && curl -sS --fail-with-body '
-        f'--form-string upload_token={token} --form "transcript=<$f" {PUBLIC_URL}/post-trajectory'
+        f'f=; for g in {files}; do test -s "$g" && f=$g && break; done; test -n "$f" && '
+        f'curl -sS --fail-with-body --form-string upload_token={token} --form "transcript=<$f" '
+        f"{PUBLIC_URL}/post-trajectory"
     )
 
 

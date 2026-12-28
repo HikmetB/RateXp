@@ -111,8 +111,9 @@ mcp:
       ("kind of", "mostly"): never pick a value that the person did not give.
     - When get_evals gives a trajectory_consent, post it after the evals, with Yes and No.
     - Only after a clear yes, call post_trajectory one time after post_eval, with the
-      request_id of each rating that post_eval stored for the reply. In Claude Code or the
-      Cursor CLI, call it without messages and run the command that it gives you. When you
+      request_id of each rating that post_eval stored for the reply. In Claude Code, the
+      Cursor CLI or Grok Build, call it without messages and run the command that it gives
+      you. When you
       cannot run the command, or the command fails, call post_trajectory with the messages.
       After a no, or no clear answer, store no conversation.
   # The message that the person picks as the rate prompt (/mcp__ratexp__rate in Claude Code).

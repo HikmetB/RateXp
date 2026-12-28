@@ -444,8 +444,16 @@ def _upload(http: TestClient, token: str, session_file: str):
             "CURSOR_CONVERSATION_ID",
             ".cursor/projects/home-me-app/agent-transcripts/{id}/{id}.jsonl",
         ),
+        (
+            "CURSOR_CONVERSATION_ID",
+            ".grok/agent-host/projects/home-me-app/agent-transcripts/{id}/{id}.jsonl",
+        ),
+        (
+            "CURSOR_CONVERSATION_ID",
+            ".grok/agent-host-daemon/projects/home-me-app/agent-transcripts/{id}/{id}.jsonl",
+        ),
     ],
-    ids=["Claude Code", "Cursor CLI"],
+    ids=["Claude Code", "Cursor CLI", "Grok Build CLI", "Grok Build desktop app"],
 )
 def test_the_upload_command_sends_the_session_file_that_the_agent_names(
     http, tmp_path, monkeypatch, variable, session_file
@@ -475,6 +483,13 @@ def test_the_upload_command_sends_the_session_file_that_the_agent_names(
     nothing = subprocess.run(["bash", "-c", command], env=env, capture_output=True, text=True)
     assert nothing.returncode != 0, "no session ID: no upload, so the AI writes it out"
     assert nothing.stdout == ""
+
+    path.write_text("")
+    empty = subprocess.run(
+        ["bash", "-c", command], env={**env, variable: "abc-123"}, capture_output=True, text=True
+    )
+    assert empty.returncode != 0, "Grok Build can leave the file empty: no upload"
+    assert empty.stdout == ""
 
 
 def _claude(kind: str, content, **extra) -> dict:
@@ -656,6 +671,62 @@ def test_an_uploaded_cursor_session_file_keeps_the_task_without_the_rating(
         ]
     )
     response = _upload(http, _token(_upload_command(mcp, [session])), session_file)
+    assert response.status_code == 201, response.text
+    [trajectory] = [r for r in captured_writes if isinstance(r, Transcript)]
+    assert _texts(trajectory.atif) == kept
+
+
+_EVALS = _cursor("assistant", _text("1. Satisfied? True / False"))
+_REPLY = _cursor("user", _text("<user_query>\ntrue, store it\n</user_query>"))
+_OFFERED = _cursor("assistant", _text("Fixed it."), _dynamic("get_evals", end_of_task=True))
+
+
+@pytest.mark.parametrize(
+    "session_file, kept",
+    [
+        ([_FIXED, _OFFERED, _EVALS, _REPLY], ["Fix the test.", "Fixed it."]),
+        ([_FIXED, _OFFERED, _EVALS], ["Fix the test.", "Fixed it."]),
+        (
+            # The evals at the end of the task were not shown: the person asked to rate.
+            [
+                _FIXED,
+                _OFFERED,
+                _cursor("assistant", _text("Done.")),
+                _ASKED,
+                _cursor("assistant", _text("I'll get the evals."), _dynamic("get_evals")),
+                _EVALS,
+            ],
+            ["Fix the test.", "Fixed it.", "Done."],
+        ),
+        (
+            [
+                _FIXED,
+                _OFFERED,
+                _EVALS,
+                _REPLY,
+                _cursor("assistant", _dynamic("post_eval"), _dynamic("post_trajectory")),
+                _cursor("user", _text("<user_query>\nNow a haiku.\n</user_query>")),
+                _cursor("assistant", _text("Haiku."), _dynamic("get_evals", end_of_task=True)),
+                _EVALS,
+            ],
+            ["Fix the test.", "Fixed it.", "Now a haiku.", "Haiku."],
+        ),
+    ],
+    ids=[
+        "the file stops at the reply",
+        "the file stops at the evals",
+        "the person asked to rate",
+        "after an earlier rating",
+    ],
+)
+def test_an_uploaded_grok_build_file_without_the_rating_calls_keeps_the_task(
+    http, captured_writes, session_file, kept
+):
+    """Grok Build writes a turn, the person's message too, only after the turn ends: when the
+    upload runs, the file stops at the evals or at the reply, before the post_eval calls."""
+    mcp = McpClient(http, client_name="cursor")
+    session = _rate(mcp)
+    response = _upload(http, _token(_upload_command(mcp, [session])), "\n".join(session_file))
     assert response.status_code == 201, response.text
     [trajectory] = [r for r in captured_writes if isinstance(r, Transcript)]
     assert _texts(trajectory.atif) == kept

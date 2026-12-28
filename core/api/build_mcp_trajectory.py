@@ -129,7 +129,7 @@ def _rating_start(entries: list[dict], reply: int) -> int:
             if not _get_evals_said_ask_false(entries, entries[i]):
                 call = i
             break
-        if _tool_uses(entries[i]):
+        if any(not _is_ratexp_call(block) for block in _tool_uses(entries[i])):
             break  # work happened after the evals: the reply rates without them
     if call is None:
         return reply
@@ -283,10 +283,13 @@ def _is_ratexp_call(block: dict) -> bool:
 
 
 def _ratexp_tools(entry: dict) -> set[str]:
+    """The tools of RateXp that a line calls. Cursor's GetDynamicTools only loads a tool, as
+    Claude Code's ToolSearch does: Cursor can load post_eval before it posts the evals."""
     return {
         match.group(1)
         for block in _tool_uses(entry)
-        if (match := _RATEXP_TOOL.search(_tool_name(block)))
+        if block.get("name") != "GetDynamicTools"
+        and (match := _RATEXP_TOOL.search(_tool_name(block)))
     }
 
 

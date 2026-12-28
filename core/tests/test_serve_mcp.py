@@ -587,26 +587,61 @@ def _dynamic(tool: str, **arguments) -> dict:
     }
 
 
+def _load(tool: str) -> dict:
+    """Cursor's GetDynamicTools, which only loads an MCP tool, as Claude Code's ToolSearch."""
+    return {
+        "type": "tool_use",
+        "name": "GetDynamicTools",
+        "input": {"namespace": "ratexp", "toolName": tool},
+    }
+
+
+_FIXED = _cursor("user", _text("<user_query>\nFix the test.\n</user_query>"))
+_ASKED = _cursor("user", _text("<user_query>\nI want to rate this.\n</user_query>"))
+
+
 @pytest.mark.parametrize(
-    "before_the_evals",
+    "before_the_evals, kept",
     [
-        [
-            _cursor("user", _text("<user_query>\nFix the test.\n</user_query>")),
-            _cursor("assistant", _text("Fixed it."), _dynamic("get_evals", end_of_task=True)),
-        ],
-        [
-            _cursor("user", _text("<user_query>\nFix the test.\n</user_query>")),
-            _cursor("assistant", _text("Fixed it.")),
-            _cursor("user", _text("<user_query>\nI want to rate this.\n</user_query>")),
-            _cursor(
-                "assistant", _text("I'll get the evals."), _dynamic("get_evals", end_of_task=False)
-            ),
-        ],
+        (
+            [
+                _FIXED,
+                _cursor("assistant", _text("Fixed it."), _dynamic("get_evals", end_of_task=True)),
+            ],
+            ["Fix the test.", "Fixed it."],
+        ),
+        (
+            [
+                _FIXED,
+                _cursor("assistant", _text("Fixed it.")),
+                _ASKED,
+                _cursor("assistant", _text("I'll get the evals."), _dynamic("get_evals")),
+            ],
+            ["Fix the test.", "Fixed it."],
+        ),
+        (
+            # get_evals at the end of the task said ask false: Cursor logs no result. Then the
+            # person asked, and Cursor loaded post_eval before it posted the evals.
+            [
+                _FIXED,
+                _cursor("assistant", _text("Fixed it."), _load("get_evals")),
+                _cursor("assistant", _dynamic("get_evals", end_of_task=True)),
+                _cursor("assistant", _text("Done.")),
+                _ASKED,
+                _cursor("assistant", _text("I'll get the evals."), _dynamic("get_evals")),
+                _cursor("assistant", _load("post_eval")),
+            ],
+            ["Fix the test.", "Fixed it.", "Done."],
+        ),
     ],
-    ids=["the AI offered the evals after the task", "the person asked to rate"],
+    ids=[
+        "the AI offered the evals after the task",
+        "the person asked to rate",
+        "the person asked after evals that were not shown",
+    ],
 )
 def test_an_uploaded_cursor_session_file_keeps_the_task_without_the_rating(
-    http, captured_writes, before_the_evals
+    http, captured_writes, before_the_evals, kept
 ):
     """Cursor writes no tool results, and the AI's words and its calls on one line: the AI's
     last words after the task stay, its words that lead to the evals go with the rating."""
@@ -623,7 +658,7 @@ def test_an_uploaded_cursor_session_file_keeps_the_task_without_the_rating(
     response = _upload(http, _token(_upload_command(mcp, [session])), session_file)
     assert response.status_code == 201, response.text
     [trajectory] = [r for r in captured_writes if isinstance(r, Transcript)]
-    assert _texts(trajectory.atif) == ["Fix the test.", "Fixed it."]
+    assert _texts(trajectory.atif) == kept
 
 
 @pytest.mark.parametrize(

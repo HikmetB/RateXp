@@ -74,8 +74,9 @@ See [Anyone](../README.md#or-anyone-connects-the-ratexp-mcp-to-their-ai-app) in 
 - **Agent:** `mcp:<app>`: the name that the AI app sends, in lower case with dashes, for
   example `mcp:claude-code` or `mcp:visual-studio-code`. Thus, the dashboards show each app
   apart from the plugin.
-- **Model:** The AI names the model that it runs on, and core adds the name to the agent as
-  the second word: `mcp:chatgpt gpt-6.3`. The AI app sends only its own name, so only the AI
+- **Model:** The AI names the model that it runs on: the exact model ID when its
+  instructions give one, else the most exact name that it knows. core adds the name to the
+  agent as the second word: `mcp:chatgpt gpt-6.3`. The AI app sends only its own name, so only the AI
   knows the model, and the AI can name it wrong. When the AI does not know the model, the
   dashboards show no model. A Claude Code session file has the model of each answer, and the
   dashboards show that model.

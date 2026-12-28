@@ -188,8 +188,10 @@ async def post_eval(
     model: Annotated[
         str | None,
         Field(
-            description="The name of the AI model that you run on, as your app or your "
-            "instructions name it. Leave it out when you do not know it; never guess."
+            description="The exact ID of the AI model that you run on, as your instructions "
+            "give it: the model ID, not a display name. Without an ID, the most exact name that "
+            "you know, with its version. Leave it out when you do not know your model; never "
+            "guess."
         ),
     ] = None,
 ) -> StoredRating:

@@ -123,17 +123,22 @@ def _rating_rounds(entries: list[dict]) -> list[tuple[int, int]]:
 
 
 def _rating_start(entries: list[dict], reply: int) -> int:
-    start = reply
+    call = None
     for i in range(reply - 1, -1, -1):
         if "get_evals" in _ratexp_tools(entries[i]):
             if not _get_evals_said_ask_false(entries, entries[i]):
-                # Cursor writes the AI's last words and the call in one line: the words stay.
-                start = i + 1 if _text_from_content(_content(entries[i])) else i
+                call = i
             break
         if _tool_uses(entries[i]):
             break  # work happened after the evals: the reply rates without them
-    if start == reply:
-        return start
+    if call is None:
+        return reply
+    # Cursor writes the AI's words and the call in one line. At the end of a task the words
+    # are the AI's last words and stay; after the person asked to rate, they lead to the evals.
+    keeps_words = bool(_text_from_content(_content(entries[call]))) and _offered_after_a_task(
+        entries[call]
+    )
+    start = call + 1 if keeps_words else call
     for i in range(start - 1, -1, -1):
         if _is_person(entries[i]):
             return i  # the AI did nothing but fetch the evals: the person asked to rate
@@ -144,6 +149,20 @@ def _rating_start(entries: list[dict], reply: int) -> int:
         ):
             break  # the AI finished a task and offered the evals on its own
     return start
+
+
+def _offered_after_a_task(call: dict) -> bool:
+    """Whether the get_evals call of a line came at the end of a task (end_of_task true), not
+    after the person asked to rate. Cursor logs the arguments of a call in input.arguments; a
+    call logged without its arguments counts as at the end of a task, so the AI's words stay."""
+    for block in _tool_uses(call):
+        match = _RATEXP_TOOL.search(_tool_name(block))
+        if not match or match.group(1) != "get_evals" or block.get("name") == "GetDynamicTools":
+            continue  # another call, or Cursor's GetDynamicTools that only loads the tool
+        inputs = block.get("input") if isinstance(block.get("input"), dict) else {}
+        arguments = inputs.get("arguments") if block.get("name") == "CallDynamicTool" else inputs
+        return not isinstance(arguments, dict) or arguments.get("end_of_task") is True
+    return True
 
 
 def _without_ratexp(entries: list[dict]) -> list[dict]:

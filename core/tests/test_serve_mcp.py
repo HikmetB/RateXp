@@ -570,29 +570,54 @@ def test_an_uploaded_session_file_stores_what_each_rating_covers_one_time(http, 
     assert len([r for r in captured_writes if isinstance(r, Transcript)]) == 2
 
 
-def test_an_uploaded_cursor_session_file_keeps_the_ais_last_words_before_the_evals(
-    http, captured_writes
+def _cursor(role: str, *content: dict) -> str:
+    return json.dumps({"role": role, "message": {"content": list(content)}})
+
+
+def _text(words: str) -> dict:
+    return {"type": "text", "text": words}
+
+
+def _dynamic(tool: str, **arguments) -> dict:
+    """A call of an MCP tool as Cursor logs it."""
+    return {
+        "type": "tool_use",
+        "name": "CallDynamicTool",
+        "input": {"namespace": "ratexp", "toolName": tool, "arguments": arguments},
+    }
+
+
+@pytest.mark.parametrize(
+    "before_the_evals",
+    [
+        [
+            _cursor("user", _text("<user_query>\nFix the test.\n</user_query>")),
+            _cursor("assistant", _text("Fixed it."), _dynamic("get_evals", end_of_task=True)),
+        ],
+        [
+            _cursor("user", _text("<user_query>\nFix the test.\n</user_query>")),
+            _cursor("assistant", _text("Fixed it.")),
+            _cursor("user", _text("<user_query>\nI want to rate this.\n</user_query>")),
+            _cursor(
+                "assistant", _text("I'll get the evals."), _dynamic("get_evals", end_of_task=False)
+            ),
+        ],
+    ],
+    ids=["the AI offered the evals after the task", "the person asked to rate"],
+)
+def test_an_uploaded_cursor_session_file_keeps_the_task_without_the_rating(
+    http, captured_writes, before_the_evals
 ):
-    """Cursor writes no tool results, and the AI's words and its calls on one line."""
+    """Cursor writes no tool results, and the AI's words and its calls on one line: the AI's
+    last words after the task stay, its words that lead to the evals go with the rating."""
     mcp = McpClient(http, client_name="cursor")
     session = _rate(mcp)
-
-    def cursor(role: str, *content: dict) -> str:
-        return json.dumps({"role": role, "message": {"content": list(content)}})
-
-    def text(words: str) -> dict:
-        return {"type": "text", "text": words}
-
-    def ratexp(tool: str) -> dict:
-        return {"type": "tool_use", "name": "CallDynamicTool", "input": {"toolName": tool}}
-
     session_file = "\n".join(
         [
-            cursor("user", text("<user_query>\nFix the test.\n</user_query>")),
-            cursor("assistant", text("Fixed it."), ratexp("get_evals")),
-            cursor("assistant", text("1. Satisfied? True / False")),
-            cursor("user", text("<user_query>\ntrue, store it\n</user_query>")),
-            cursor("assistant", ratexp("post_eval"), ratexp("post_trajectory")),
+            *before_the_evals,
+            _cursor("assistant", _text("1. Satisfied? True / False")),
+            _cursor("user", _text("<user_query>\ntrue, store it\n</user_query>")),
+            _cursor("assistant", _dynamic("post_eval"), _dynamic("post_trajectory")),
         ]
     )
     response = _upload(http, _token(_upload_command(mcp, [session])), session_file)

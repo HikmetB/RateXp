@@ -189,9 +189,9 @@ async def post_eval(
         str | None,
         Field(
             description="The exact ID of the AI model that you run on, as your instructions "
-            "give it: the model ID, not a display name. Without an ID, the most exact name that "
-            "you know, with its version. Leave it out when you do not know your model; never "
-            "guess."
+            "give it: the model ID, not a display name. Without an ID, the name of the model "
+            "that you know, also without a version. Leave it out only when you know no name "
+            "for your model."
         ),
     ] = None,
 ) -> StoredRating:

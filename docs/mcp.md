@@ -40,7 +40,9 @@ sequenceDiagram
 - **Post only:** The MCP stores eval values and conversations. Nobody can read the stored
   ratings or conversations through the MCP.
 - **Plugin or MCP:** In Claude Code and the Cursor CLI, install the RateXp plugin or connect
-  the RateXp MCP, not both.
+  the RateXp MCP, not both. <strong style="color: #e23a2e">RateXp does not support the Cursor
+  CLI anymore: Cursor changed its CLI to Grok Build. Support for Grok Build comes
+  later.</strong>
 
 ## Quick start: connect the MCP
 

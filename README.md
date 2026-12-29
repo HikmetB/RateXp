@@ -90,6 +90,9 @@ developer bundles the RateXp SDK with their own agent one time. See
 
 **Cursor CLI:**
 
+<strong style="color: #e23a2e">Note: RateXp does not support the Cursor CLI anymore. Cursor changed
+its CLI to Grok Build. Support for Grok Build comes later.</strong>
+
 1. **Add the RateXp marketplace:**
 
    ```bash
@@ -387,7 +390,7 @@ sequenceDiagram
 
 | Feature | Description |
 |---|---|
-| <a id="feature-coding-agents"></a>**Support for multiple coding agents** | RateXp supports Claude Code and the Cursor CLI. |
+| <a id="feature-coding-agents"></a>**Support for multiple coding agents** | RateXp supports Claude Code. RateXp does not support the Cursor CLI anymore: Cursor changed its CLI to Grok Build. Support for Grok Build comes later. |
 | <a id="feature-session-rating"></a>**Session rating** | The end user gives a human eval on the whole session. See [Available human evals](#available-human-evals-the-text-of-each-eval), [What does a human eval include?](#what-does-a-human-eval-include) and [Quick start](#quick-start). |
 | <a id="feature-skill-rating"></a>**Skill rating** | The end user gives a human eval on the most recent run of the last skill that ran. See [Available human evals](#available-human-evals-the-text-of-each-eval), [What does a human eval include?](#what-does-a-human-eval-include) and [Quick start](#quick-start). |
 | <a id="feature-sdk"></a>**SDK: qualify your custom agent with human evals** | RateXp offers an SDK that you can bundle with your own agent. The SDK is on [PyPI](https://pypi.org/project/ratexp/) and [npm](https://www.npmjs.com/package/@ratexp/ratexp). At the end of a run, the agent asks its users the human evals where the run happened. The users answer in their own words, and you see what your agent does well and what to improve. See [SDK](./docs/sdk.md). |
@@ -424,7 +427,7 @@ The tests of RateXp ran with these coding agents and models:
 
 | Type | Names and versions |
 |------|--------------------|
-| Coding agents | Claude Code, Cursor CLI |
+| Coding agents | Claude Code; Cursor CLI, not supported anymore (Cursor changed its CLI to Grok Build) |
 | Models | Claude Opus 5.5, 5, 4.8, 4.7, 4.6, 4.5; Claude Sonnet 5.5, 5, 4.6, 4.5; Claude Haiku 5.5, 4.5; Fable |
 
 ## The RateXp Dynatrace app: read and export the feedback

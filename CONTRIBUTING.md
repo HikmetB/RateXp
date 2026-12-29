@@ -91,7 +91,7 @@ in docs/custom-deploy.md.
 ├── .cursor-plugin/             The Cursor CLI marketplace: names plugins/cursor/
 ├── plugins/                    The RateXp plugins, one folder for each coding agent
 │   ├── claude-code/            The Claude Code plugin: manifest, /ratexp:rate skill, rating panel, ratexp-claude.sh
-│   └── cursor/                 The Cursor CLI plugin: manifest, hooks, /ratexp:rate skill, ratexp-cursor.sh
+│   └── cursor/                 The Cursor CLI plugin: manifest, hooks, /ratexp:rate skill, ratexp-cursor.sh (not supported anymore: Cursor changed its CLI to Grok Build)
 ├── core/                       Public ingestion service: sends the plugins their settings, stores the feedback
 │   ├── evals/                  The surveys that users answer: one file for each eval, over a shared base
 │   ├── api/                    The HTTP surface: routes, schemas, rate limits, the ATIF builder

@@ -18,11 +18,11 @@
 - **One folder for each agent:** `plugins/claude-code/` and `plugins/cursor/` each hold one
   complete plugin: the manifest, the `/ratexp:rate` skill, the hook script and the license.
 - **Claude Code:** `.claude-plugin/marketplace.json` names `plugins/claude-code/` in
-  `https://github.com/HikmetB1/RateXp.git` as a `git-subdir` source. Users add this
+  `https://github.com/HikmetB/RateXp.git` as a `git-subdir` source. Users add this
   marketplace by the web address of the file on GitHub. Thus, Claude Code downloads only the
   marketplace file and `plugins/claude-code/`: about 120 KB.
 - **Cursor CLI:** `.cursor-plugin/marketplace.json` names `./plugins/cursor`. Users add the
-  marketplace with the address of the repo, `https://github.com/HikmetB1/RateXp`. The Cursor
+  marketplace with the address of the repo, `https://github.com/HikmetB/RateXp`. The Cursor
   CLI downloads only the files at the repo root and `plugins/cursor/`: about 350 KB.
 - **Each agent reads its own file:** The Cursor CLI reads `.cursor-plugin/marketplace.json`
   before `.claude-plugin/marketplace.json`. Claude Code reads only

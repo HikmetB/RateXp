@@ -30,7 +30,7 @@ REPO_DIR = Path(__file__).resolve().parent.parent
 MEDIA_DIR = "assets"
 APP_ICONS = ("app/ratexp/FE/public/logo-white.png", "app/ratexp/FE/public/favicon.ico")
 # Where a link to a repo file or folder that is not on the site goes, on the main branch.
-GITHUB_REPO = "https://github.com/HikmetB1/RateXp"
+GITHUB_REPO = "https://github.com/HikmetB/RateXp"
 # A relative link target in markdown `](target)` or HTML `href="target"`. Full URLs,
 # mailto:, #anchors and root-absolute paths are not repo paths, so they never match.
 RELATIVE_LINK = re.compile(r'(\]\(|href=")(?![a-z]+:|#|/)([^)"#\s]+)')

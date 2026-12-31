@@ -21,7 +21,7 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/HikmetB1/RateXp"
+Homepage = "https://github.com/HikmetB/RateXp"
 Documentation = "https://ratexp-core.westeurope.cloudapp.azure.com/guide/docs/sdk/"
 
 [tool.setuptools]

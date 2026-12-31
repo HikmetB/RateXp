@@ -5,10 +5,10 @@
   "description": "Type /ratexp:rate to rate the session, the most recent run of a skill, or both, on as many evals as you like, in one panel. The ratings, and the conversation when you agree, go to the RateXp dashboard.",
   "author": {
     "name": "Hikmet Beyoglu",
-    "url": "https://github.com/HikmetB1"
+    "url": "https://github.com/HikmetB"
   },
-  "homepage": "https://github.com/HikmetB1/RateXp",
-  "repository": "https://github.com/HikmetB1/RateXp",
+  "homepage": "https://github.com/HikmetB/RateXp",
+  "repository": "https://github.com/HikmetB/RateXp",
   "license": "LicenseRef-RateXp-Source-Available-1.0",
   "keywords": ["feedback", "evals", "ratings", "skills"],
   "hooks": {

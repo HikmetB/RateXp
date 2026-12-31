@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 SDK = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "README.md"
-REPO = "https://github.com/HikmetB1/RateXp"
+REPO = "https://github.com/HikmetB/RateXp"
 SECTION = re.compile(
     r"^<!-- shared:start sdk-quick-start -->\n(.*?)^<!-- shared:end sdk-quick-start -->$",
     re.M | re.S,

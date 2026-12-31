@@ -4,8 +4,8 @@
 its CLI to Grok Build. Support for Grok Build comes later.</strong>
 
 ```bash
-agent plugin marketplace add https://github.com/HikmetB1/RateXp
+agent plugin marketplace add https://github.com/HikmetB/RateXp
 ```
 
 Then type `/plugin` in the Cursor CLI, install `ratexp` from Marketplace, restart the Cursor
-CLI, and type `/ratexp:rate`. Docs: [HikmetB1/RateXp](https://github.com/HikmetB1/RateXp).
+CLI, and type `/ratexp:rate`. Docs: [HikmetB/RateXp](https://github.com/HikmetB/RateXp).

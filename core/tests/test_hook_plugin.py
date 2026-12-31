@@ -468,7 +468,7 @@ def test_the_claude_skill_sends_cursor_users_to_the_cursor_plugin():
     plugin's skill on /rate. The Claude plugin has no Cursor part, so its skill tells a
     Cursor user where the Cursor plugin is, rather than promising a survey."""
     text = (CLAUDE_PLUGIN / "skills/rate/SKILL.md").read_text(encoding="utf-8")
-    assert "https://github.com/HikmetB1/RateXp#quick-start" in text
+    assert "https://github.com/HikmetB/RateXp#quick-start" in text
 
 
 def test_the_cursor_skill_names_the_script_from_its_own_folder():
@@ -485,7 +485,7 @@ def test_the_claude_marketplace_names_only_the_claude_plugin_folder():
     """Users add the Claude Code marketplace by the web address of this file, and a
     git-subdir source makes Claude Code download only the plugin folder, not the repo."""
     plugins = read_json(CORE.parent / ".claude-plugin/marketplace.json")["plugins"]
-    source = {"source": "git-subdir", "url": "https://github.com/HikmetB1/RateXp.git"}
+    source = {"source": "git-subdir", "url": "https://github.com/HikmetB/RateXp.git"}
     assert [(p["name"], p["source"]) for p in plugins] == [
         ("ratexp", {**source, "path": "plugins/claude-code"})
     ]

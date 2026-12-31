@@ -18,7 +18,7 @@ const WS_BASE =
 // Both plugins install from this repo on GitHub, whose root holds a marketplace file for
 // each agent (see docs/adr/0003-the-plugins-install-from-the-ratexp-repo.md). Claude Code
 // adds its marketplace by the file's web address, so it downloads only plugins/claude-code.
-const RATEXP_REPO = 'HikmetB1/RateXp'
+const RATEXP_REPO = 'HikmetB/RateXp'
 const CLAUDE_MARKETPLACE_URL =
   `https://raw.githubusercontent.com/${RATEXP_REPO}/main/.claude-plugin/marketplace.json`
 

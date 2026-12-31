@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/HikmetB1/RateXp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HikmetB1/RateXp/ci.yml?branch=main&style=flat-square&label=CI&labelColor=30363d&logo=github&logoColor=white" alt="CI status"></a>
+  <a href="https://github.com/HikmetB/RateXp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/HikmetB/RateXp/ci.yml?branch=main&style=flat-square&label=CI&labelColor=30363d&logo=github&logoColor=white" alt="CI status"></a>
   <a href="https://ratexp-app.westeurope.cloudapp.azure.com/"><img src="https://img.shields.io/badge/RateXp%20app-dashboard-8957e5?style=flat-square&labelColor=30363d" alt="The RateXp app dashboard"></a>
   <a href="https://ratexp-app.westeurope.cloudapp.azure.com/"><img src="https://img.shields.io/badge/status-live-3fb950?style=flat-square&labelColor=30363d" alt="Service status: live"></a>
   <a href="https://ratexp-core.westeurope.cloudapp.azure.com/guide/"><img src="https://img.shields.io/badge/docs-guide-ff8a1e?style=flat-square&labelColor=30363d" alt="Docs: the RateXp docs site"></a>
@@ -70,14 +70,14 @@ developer bundles the RateXp SDK with their own agent one time. See
    **All your projects:**
 
    ```bash
-   claude plugin install ratexp --marketplace https://raw.githubusercontent.com/HikmetB1/RateXp/main/.claude-plugin/marketplace.json
+   claude plugin install ratexp --marketplace https://raw.githubusercontent.com/HikmetB/RateXp/main/.claude-plugin/marketplace.json
    ```
 
    **One repository:**
 
    ```bash
    # In the folder of the repository:
-   claude plugin install ratexp --marketplace https://raw.githubusercontent.com/HikmetB1/RateXp/main/.claude-plugin/marketplace.json --scope local
+   claude plugin install ratexp --marketplace https://raw.githubusercontent.com/HikmetB/RateXp/main/.claude-plugin/marketplace.json --scope local
    ```
 
 2. **Start Claude Code:**
@@ -96,7 +96,7 @@ its CLI to Grok Build. Support for Grok Build comes later.</strong>
 1. **Add the RateXp marketplace:**
 
    ```bash
-   agent plugin marketplace add https://github.com/HikmetB1/RateXp
+   agent plugin marketplace add https://github.com/HikmetB/RateXp
    ```
 
 2. **Install the plugin:** Start the Cursor CLI with `agent` and type `/plugin`. Press → to

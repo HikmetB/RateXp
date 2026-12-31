@@ -383,7 +383,7 @@ After the check on dev, the same images go to prod.
    ```
 
 9. **Publish a plugin change.** Users install both plugins from `main` of
-   `HikmetB1/RateXp` on GitHub: the marketplace files are in `.claude-plugin/` and
+   `HikmetB/RateXp` on GitHub: the marketplace files are in `.claude-plugin/` and
    `.cursor-plugin/` at the repo root. Push `main` after prod has the new core:
 
    ```bash

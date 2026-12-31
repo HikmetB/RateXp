@@ -12,7 +12,7 @@
   "homepage": "https://ratexp-core.westeurope.cloudapp.azure.com/guide/docs/sdk/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/HikmetB1/RateXp.git",
+    "url": "git+https://github.com/HikmetB/RateXp.git",
     "directory": "core/sdk/typescript"
   },
   "license": "SEE LICENSE IN LICENSE",

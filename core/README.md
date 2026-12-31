@@ -255,13 +255,13 @@ GitHub.
      into the package READMEs: npm's `prepack` and the release run the script, and CI fails
      when a copy is stale.
 2. **One-time setup, PyPI:** Make an account on [pypi.org](https://pypi.org). Under Your
-   projects, Publishing, add a pending publisher: project `ratexp`, owner `HikmetB1`,
+   projects, Publishing, add a pending publisher: project `ratexp`, owner `HikmetB`,
    repository `RateXp`, workflow `publish-sdk.yml`, environment `pypi`.
 3. **One-time setup, npm:** Make an account on [npmjs.com](https://www.npmjs.com), and add
    the organization `ratexp`. Publish the first version from your machine, in a terminal: in
    `sdk/typescript`, run `npm login`, then `npm publish --access public`. Then, in the
    settings of the package `@ratexp/ratexp`, add a trusted publisher: GitHub Actions, owner
-   `HikmetB1`, repository `RateXp`, workflow `publish-sdk.yml`, environment `npm`.
+   `HikmetB`, repository `RateXp`, workflow `publish-sdk.yml`, environment `npm`.
 4. **Release:** Push the tag, for example `git tag sdk-v0.1.0` and
    `git push origin sdk-v0.1.0`. A version that a registry already has is skipped, so the
    first version from step 3 goes to PyPI only, and each later version goes to both.
